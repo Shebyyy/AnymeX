@@ -878,11 +878,18 @@ class CommentumService extends GetxController {
     }
   }
 
+  /// Human-readable reason for the last failed translate call (for the UI).
+  String? lastTranslateError;
+
   Future<Map<String, dynamic>?> translateComment({
     required int commentId,
     String targetLanguage = 'en',
   }) async {
-    if (currentUserId == null) return null;
+    lastTranslateError = null;
+    if (currentUserId == null) {
+      lastTranslateError = 'not logged in to Commentum';
+      return null;
+    }
     try {
       final lang = targetLanguage.trim().isEmpty
           ? 'en'
@@ -896,10 +903,15 @@ class CommentumService extends GetxController {
       if (response != null && response.statusCode == 200) {
         return json.decode(response.body) as Map<String, dynamic>;
       }
+      final body = response?.body ?? '';
+      lastTranslateError = response == null
+          ? 'could not start a Commentum session (login failed)'
+          : '${response.statusCode}: ${body.length > 120 ? body.substring(0, 120) : body}';
       Logger.i(
           'Failed to translate comment $commentId (${response?.statusCode}): ${response?.body}');
       return null;
     } catch (e) {
+      lastTranslateError = e.toString();
       Logger.i('Error translating comment: $e');
       return null;
     }

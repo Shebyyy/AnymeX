@@ -964,7 +964,8 @@ class CommentSectionController extends GetxController
         targetLanguage: lang,
       );
       if (res == null) {
-        snackBar('Translation unavailable right now');
+        snackBar(
+            'Translation unavailable: ${commentumService.lastTranslateError ?? 'unknown error'}');
         return;
       }
       final alreadyTarget =
