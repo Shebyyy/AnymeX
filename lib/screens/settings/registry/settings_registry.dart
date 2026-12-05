@@ -1163,7 +1163,7 @@ abstract final class SettingsRegistry {
           searchTags: ['rankings', 'reputation', 'top contributors'],
         ),
         SettingItem(
-          title: 'About Commentum v2',
+          title: 'About Commentum',
           category: 'Community & Comments',
           section: 'General',
           icon: Icons.info_outline_rounded,
