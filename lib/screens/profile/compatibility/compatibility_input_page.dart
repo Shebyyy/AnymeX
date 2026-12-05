@@ -663,6 +663,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
                 children: [
                   CommentumAvatar(
                     userId: friend.id.toString(),
+                    clientType: 'anilist',
                     avatarUrl: friend.avatarUrl,
                     size: 40,
                   ),

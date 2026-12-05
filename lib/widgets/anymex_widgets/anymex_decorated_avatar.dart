@@ -209,9 +209,10 @@ class _CommentumAvatarState extends State<CommentumAvatar> {
   String? _cached() {
     final id = widget.userId?.trim() ?? '';
     if (id.isEmpty || !Get.isRegistered<CommentumService>()) return null;
-    return Get.find<CommentumService>().getCachedDecoration(
+    final service = Get.find<CommentumService>();
+    return service.getCachedDecoration(
       id,
-      clientType: widget.clientType ?? 'anilist',
+      clientType: widget.clientType ?? service.activeTracker,
     );
   }
 
@@ -220,10 +221,12 @@ class _CommentumAvatarState extends State<CommentumAvatar> {
     final id = widget.userId?.trim() ?? '';
     if (id.isEmpty || !Get.isRegistered<CommentumService>()) return;
     final service = Get.find<CommentumService>();
-    if (service.currentUserId == null) return;
     _fetching = true;
     try {
-      final profile = await service.fetchUserProfile(id);
+      final profile = await service.fetchUserProfile(
+        id,
+        clientType: widget.clientType ?? service.activeTracker,
+      );
       if (!mounted) return;
       setState(() {
         final raw = profile?['avatar_decoration']?.toString() ?? '';

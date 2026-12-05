@@ -141,7 +141,10 @@ class _UserProfilePageState extends State<UserProfilePage>
       try {
         final commentum = Get.find<CommentumService>();
         final profileData =
-            await commentum.fetchUserProfile(widget.userId.toString());
+            await commentum.fetchUserProfile(
+              widget.userId.toString(),
+              clientType: 'anilist',
+            );
         if (profileData != null && mounted) {
           setState(() {
             _customBanner = profileData['banner_url'] as String?;
@@ -153,8 +156,10 @@ class _UserProfilePageState extends State<UserProfilePage>
             }
           });
         }
-        final points =
-            await commentum.getUserPoints(targetUserId: widget.userId.toString());
+        final points = await commentum.getUserPoints(
+          targetUserId: widget.userId.toString(),
+          targetClientType: 'anilist',
+        );
         if (points != null && mounted) {
           setState(() {
             _userPoints = points;

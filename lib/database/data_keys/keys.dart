@@ -412,6 +412,10 @@ enum CommentKeys {
   renderNameplates,
   renderProfileEffects,
   renderBanners,
+  commentumAccessToken,
+  commentumRefreshToken,
+  commentumUserId,
+  commentumPreferredLang,
 }
 
 enum NetworkKeys {

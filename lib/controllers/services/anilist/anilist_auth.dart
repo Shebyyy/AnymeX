@@ -9,7 +9,6 @@ import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_error_handler.dart';
-import 'package:anymex/database/comments/comments_db.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Anilist/anilist_notification.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
@@ -418,7 +417,9 @@ class AnilistAuth extends GetxController {
         unreadAnilistCount.value =
             cached['unreadNotificationCount'] as int? ?? 0;
         isLoggedIn.value = true;
-        CommentsDatabase().login();
+        if (Get.isRegistered<CommentumService>()) {
+          Get.find<CommentumService>().login();
+        }
         return;
       }
     }
@@ -602,7 +603,9 @@ class AnilistAuth extends GetxController {
           persist: true,
         );
 
-        CommentsDatabase().login();
+        if (Get.isRegistered<CommentumService>()) {
+          Get.find<CommentumService>().login();
+        }
         if (Get.isRegistered<NotificationController>()) {
           Get.find<NotificationController>().loadAnilistNotifications();
         }
@@ -2996,6 +2999,9 @@ class AnilistAuth extends GetxController {
     isLoggedIn.value = false;
     if (Get.isRegistered<NotificationController>()) {
       Get.find<NotificationController>().anilistNotifications.clear();
+    }
+    if (Get.isRegistered<CommentumService>()) {
+      Get.find<CommentumService>().onTrackerLogout();
     }
   }
 

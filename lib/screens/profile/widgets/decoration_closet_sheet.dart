@@ -31,10 +31,14 @@ class DecorationClosetSheet extends StatefulWidget {
   State<DecorationClosetSheet> createState() => _DecorationClosetSheetState();
 }
 
+enum _ClosetViewFilter { store, owned, watchlist }
+
 class _DecorationClosetSheetState extends State<DecorationClosetSheet>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final CommentumService _commentumService = Get.find<CommentumService>();
+
+  _ClosetViewFilter _viewFilter = _ClosetViewFilter.store;
 
   List<AvatarDecorationItem> _decorations = [];
   List<CustomizationItem> _nameplates = [];
@@ -95,11 +99,12 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
     setState(() => _loadingCatalog = true);
     _commentumService.fetchCurrentUserPoints();
     final results = await Future.wait([
-      CustomizationRepository.loadDecorations(),
-      CustomizationRepository.loadNameplates(),
-      CustomizationRepository.loadBanners(),
-      CustomizationRepository.loadCategorizedBanners(),
-      CustomizationRepository.loadEffects(),
+      _commentumService.loadDecorations(),
+      _commentumService.loadNameplates(),
+      _commentumService.loadBanners(),
+      _commentumService.loadCategorizedBanners(),
+      _commentumService.loadEffects(),
+      _commentumService.getCustomizationLibrary(),
     ]);
 
     if (mounted) {
@@ -115,6 +120,16 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
     }
   }
 
+  bool _isOwnedRecord(String id) {
+    return id.isNotEmpty &&
+        _commentumService.unlockedCustomizations.contains(id);
+  }
+
+  bool _isWatchlisted(String id) {
+    return id.isNotEmpty &&
+        _commentumService.watchlistCustomizations.contains(id);
+  }
+
   bool _isUnlocked(String id, int pointsRequired) {
     if (pointsRequired <= 0) return true;
     final role = _commentumService.currentUserRole.value;
@@ -122,6 +137,35 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
       return true;
     }
     return _commentumService.unlockedCustomizations.contains(id);
+  }
+
+  List<T> _applyViewFilter<T>(
+      List<T> items, String Function(T item) getId) {
+    switch (_viewFilter) {
+      case _ClosetViewFilter.owned:
+        return items.where((it) => _isOwnedRecord(getId(it))).toList();
+      case _ClosetViewFilter.watchlist:
+        return items.where((it) => _isWatchlisted(getId(it))).toList();
+      case _ClosetViewFilter.store:
+        return items;
+    }
+  }
+
+  Future<void> _toggleWatchlist(String id, String title) async {
+    if (id.isEmpty) return;
+    final saved = _isWatchlisted(id);
+    final ok = saved
+        ? await _commentumService.removeFromWatchlist(id)
+        : await _commentumService.addToWatchlist(id);
+    if (!mounted) return;
+    setState(() {});
+    if (ok) {
+      snackBar(saved
+          ? 'Removed "$title" from watchlist'
+          : 'Saved "$title" to watchlist');
+    } else {
+      snackBar('Unable to update watchlist');
+    }
   }
 
   Future<void> _onSavePressed() async {
@@ -162,6 +206,21 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
           'id': match.id,
           'title': match.title,
           'type': 'Profile Effect',
+          'points': match.pointsRequired,
+        });
+      }
+    }
+
+    if (_previewBannerUrl != null && _previewBannerUrl!.isNotEmpty) {
+      final match =
+          _allBanners.firstWhereOrNull((b) => b.banner == _previewBannerUrl);
+      if (match != null &&
+          match.id.isNotEmpty &&
+          !_isUnlocked(match.id, match.pointsRequired)) {
+        lockedItemsToUnlock.add({
+          'id': match.id,
+          'title': match.title,
+          'type': 'Profile Banner',
           'points': match.pointsRequired,
         });
       }
@@ -377,17 +436,21 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
 
           // Header Live Preview
           _buildLivePreviewCard(colorScheme, userAvatar, userName),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+
+          // Library Filter Switcher: Store / Owned / Watchlist
+          _buildLibraryFilterBar(colorScheme),
+          const SizedBox(height: 8),
 
           // 4 Tabs: Decorations, Nameplates, Banners, Effects
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: AnymeXTabBar(
               selectTabs: [
-                uiLabel(context.l10n, 'Decorations'),
-                uiLabel(context.l10n, 'Nameplates'),
-                uiLabel(context.l10n, 'Banners'),
-                uiLabel(context.l10n, 'Effects'),
+                uiLabel(context.l10n, 'Decorations (${_applyViewFilter(_decorations, (d) => d.id).length})'),
+                uiLabel(context.l10n, 'Nameplates (${_applyViewFilter(_nameplates, (n) => n.id).length})'),
+                uiLabel(context.l10n, 'Banners (${_applyViewFilter(_allBanners, (b) => b.id).length})'),
+                uiLabel(context.l10n, 'Effects (${_applyViewFilter(_effects, (e) => e.id).length})'),
               ],
               selectedIndex: _tabController.index,
               height: 44,
@@ -621,8 +684,109 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
     );
   }
 
+  Widget _buildLibraryFilterBar(ColorScheme colorScheme) {
+    final totalStore = _decorations.length +
+        _nameplates.length +
+        _allBanners.length +
+        _effects.length;
+    final totalOwned = _commentumService.unlockedCustomizations.length;
+    final totalWatchlist = _commentumService.watchlistCustomizations.length;
+
+    Widget chip(_ClosetViewFilter filter, String label, IconData icon) {
+      final active = _viewFilter == filter;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _viewFilter = filter),
+          child: AnymeXContainer(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            borderRadius: BorderRadius.circular(10),
+            color: active
+                ? colorScheme.primary.withValues(alpha: 0.16)
+                : colorScheme.surfaceContainer,
+            border: Border.all(
+              color: active
+                  ? colorScheme.primary
+                  : colorScheme.outlineVariant.withValues(alpha: 0.2),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 14,
+                  color: active
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: AnymeXText(
+                    label,
+                    size: 11,
+                    variant: active ? TextVariant.bold : TextVariant.semiBold,
+                    color: active
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Obx(() {
+        final ownedCount = _commentumService.unlockedCustomizations.length;
+        final savedCount = _commentumService.watchlistCustomizations.length;
+        return Row(
+          children: [
+            chip(_ClosetViewFilter.store, 'Store ($totalStore)', Icons.storefront_rounded),
+            const SizedBox(width: 8),
+            chip(_ClosetViewFilter.owned, 'Owned (${ownedCount > 0 ? ownedCount : totalOwned})', Icons.check_circle_outline_rounded),
+            const SizedBox(width: 8),
+            chip(_ClosetViewFilter.watchlist, 'Watchlist (${savedCount > 0 ? savedCount : totalWatchlist})', Icons.bookmark_outline_rounded),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _buildWatchlistBadgeButton(
+      ColorScheme colorScheme, String itemId, String title, bool isOwned) {
+    if (itemId.isEmpty || isOwned) return const SizedBox.shrink();
+    final saved = _isWatchlisted(itemId);
+    return GestureDetector(
+      onTap: () => _toggleWatchlist(itemId, title),
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: saved
+              ? colorScheme.primary.withValues(alpha: 0.88)
+              : colorScheme.surface.withValues(alpha: 0.78),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: saved
+                ? colorScheme.primary
+                : colorScheme.outlineVariant.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Icon(
+          saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+          size: 13,
+          color: saved ? colorScheme.onPrimary : colorScheme.onSurface,
+        ),
+      ),
+    );
+  }
+
   // --- TAB 1: DECORATIONS ---
   Widget _buildDecorationsTab(ColorScheme colorScheme) {
+    final items = _applyViewFilter(_decorations, (d) => d.id);
     return Column(
       children: [
         Padding(
@@ -631,7 +795,7 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               AnymeXText(
-                context.l10n.avatarDecorationsCount(_decorations.length),
+                context.l10n.avatarDecorationsCount(items.length),
                 size: 12.5,
                 variant: TextVariant.semiBold,
                 color: colorScheme.onSurfaceVariant,
@@ -650,7 +814,17 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
           ),
         ),
         Expanded(
-          child: GridView.builder(
+          child: items.isEmpty
+              ? Center(
+                  child: AnymeXText(
+                    _viewFilter == _ClosetViewFilter.owned
+                        ? 'No owned decorations yet'
+                        : 'No decorations saved in your watchlist',
+                    color: colorScheme.onSurfaceVariant,
+                    size: 13,
+                  ),
+                )
+              : GridView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 4,
@@ -658,11 +832,12 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
             ),
-            itemCount: _decorations.length,
+            itemCount: items.length,
             itemBuilder: (context, index) {
-              final item = _decorations[index];
+              final item = items[index];
               final isSelected = _previewDecorationUrl == item.url;
               final unlocked = _isUnlocked(item.id, item.pointsRequired);
+              final isOwned = _isOwnedRecord(item.id);
 
               return GestureDetector(
                 onTap: () {
@@ -681,58 +856,68 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
                       width: isSelected ? 2.2 : 1.0,
                     ),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Stack(
                     children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.all(6.0),
-                          child: CachedNetworkImage(
-                            imageUrl: item.url,
-                            fit: BoxFit.contain,
-                            placeholder: (_, __) => const Center(
-                              child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(6.0),
+                              child: CachedNetworkImage(
+                                imageUrl: item.url,
+                                fit: BoxFit.contain,
+                                placeholder: (_, __) => const Center(
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  ),
+                                ),
+                                errorWidget: (_, __, ___) =>
+                                    const Icon(Icons.broken_image, size: 20),
                               ),
                             ),
-                            errorWidget: (_, __, ___) =>
-                                const Icon(Icons.broken_image, size: 20),
                           ),
-                        ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                            child: AnymeXText(
+                              item.title,
+                              size: 10.5,
+                              variant: isSelected
+                                  ? TextVariant.bold
+                                  : TextVariant.regular,
+                              color: isSelected
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurface,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (!unlocked)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1.5),
+                              margin: const EdgeInsets.only(bottom: 4),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: AnymeXText(
+                                '★ ${item.pointsRequired}',
+                                size: 9,
+                                variant: TextVariant.bold,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                        ],
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-                        child: AnymeXText(
-                          item.title,
-                          size: 10.5,
-                          variant: isSelected
-                              ? TextVariant.bold
-                              : TextVariant.regular,
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.onSurface,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: _buildWatchlistBadgeButton(
+                            colorScheme, item.id, item.title, isOwned),
                       ),
-                      if (!unlocked)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 1.5),
-                          margin: const EdgeInsets.only(bottom: 4),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: AnymeXText(
-                            '★ ${item.pointsRequired}',
-                            size: 9,
-                            variant: TextVariant.bold,
-                            color: colorScheme.primary,
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -746,6 +931,7 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
 
   // --- TAB 2: NAMEPLATES ---
   Widget _buildNameplatesTab(ColorScheme colorScheme) {
+    final items = _applyViewFilter(_nameplates, (n) => n.id);
     return Column(
       children: [
         Padding(
@@ -754,7 +940,7 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               AnymeXText(
-                context.l10n.collectibleNameplatesCount(_nameplates.length.toString()),
+                context.l10n.collectibleNameplatesCount(items.length.toString()),
                 size: 12.5,
                 variant: TextVariant.semiBold,
                 color: colorScheme.onSurfaceVariant,
@@ -773,7 +959,17 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
           ),
         ),
         Expanded(
-          child: GridView.builder(
+          child: items.isEmpty
+              ? Center(
+                  child: AnymeXText(
+                    _viewFilter == _ClosetViewFilter.owned
+                        ? 'No owned nameplates yet'
+                        : 'No nameplates saved in your watchlist',
+                    color: colorScheme.onSurfaceVariant,
+                    size: 13,
+                  ),
+                )
+              : GridView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
@@ -781,12 +977,13 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
             ),
-            itemCount: _nameplates.length,
+            itemCount: items.length,
             itemBuilder: (context, index) {
-              final item = _nameplates[index];
+              final item = items[index];
               final isSelected = _previewNameplateUrl == item.url ||
                   _previewNameplateUrl == item.staticUrl;
               final unlocked = _isUnlocked(item.id, item.pointsRequired);
+              final isOwned = _isOwnedRecord(item.id);
               final displayUrl = item.staticUrl ?? item.url;
 
               return GestureDetector(
@@ -853,6 +1050,7 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
+                          margin: const EdgeInsets.only(right: 4),
                           decoration: BoxDecoration(
                             color: colorScheme.primary.withOpacity(0.15),
                             borderRadius: BorderRadius.circular(6),
@@ -864,6 +1062,8 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
                             color: colorScheme.primary,
                           ),
                         ),
+                      _buildWatchlistBadgeButton(
+                          colorScheme, item.id, item.title, isOwned),
                     ],
                   ),
                 ),
@@ -878,9 +1078,10 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
   // --- TAB 3: BANNERS ---
   Widget _buildBannersTab(ColorScheme colorScheme) {
     final categories = ['All', ..._categorizedBanners.keys];
-    final displayedBanners = _selectedBannerCategory == 'All'
+    final baseBanners = _selectedBannerCategory == 'All'
         ? _allBanners
-        : (_categorizedBanners[_selectedBannerCategory] ?? []);
+        : (_categorizedBanners[_selectedBannerCategory] ?? <AnimeBannerItem>[]);
+    final displayedBanners = _applyViewFilter(baseBanners, (b) => b.id);
 
     return Column(
       children: [
@@ -987,7 +1188,17 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
 
         // Grid of Banners
         Expanded(
-          child: GridView.builder(
+          child: displayedBanners.isEmpty
+              ? Center(
+                  child: AnymeXText(
+                    _viewFilter == _ClosetViewFilter.owned
+                        ? 'No owned banners yet'
+                        : 'No banners saved in your watchlist',
+                    color: colorScheme.onSurfaceVariant,
+                    size: 13,
+                  ),
+                )
+              : GridView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
@@ -999,6 +1210,8 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
             itemBuilder: (context, index) {
               final item = displayedBanners[index];
               final isSelected = _previewBannerUrl == item.banner;
+              final isOwned = _isOwnedRecord(item.id);
+              final unlocked = _isUnlocked(item.id, item.pointsRequired);
 
               return GestureDetector(
                 onTap: () {
@@ -1048,15 +1261,34 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 6, vertical: 3),
                             color: colorScheme.scrim.withOpacity(0.65),
-                            child: AnymeXText(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              size: 9.5,
-                              color: Colors.white,
-                              variant: TextVariant.semiBold,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: AnymeXText(
+                                    item.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    size: 9.5,
+                                    color: Colors.white,
+                                    variant: TextVariant.semiBold,
+                                  ),
+                                ),
+                                if (!unlocked && item.pointsRequired > 0)
+                                  AnymeXText(
+                                    '★ ${item.pointsRequired}',
+                                    size: 9,
+                                    variant: TextVariant.bold,
+                                    color: colorScheme.primary,
+                                  ),
+                              ],
                             ),
                           ),
+                        ),
+                        Positioned(
+                          top: 6,
+                          left: 6,
+                          child: _buildWatchlistBadgeButton(
+                              colorScheme, item.id, item.title, isOwned),
                         ),
                         if (isSelected)
                           Positioned(
@@ -1086,6 +1318,7 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
 
   // --- TAB 4: EFFECTS ---
   Widget _buildEffectsTab(ColorScheme colorScheme) {
+    final items = _applyViewFilter(_effects, (e) => e.id);
     return Column(
       children: [
         Padding(
@@ -1094,7 +1327,7 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               AnymeXText(
-                context.l10n.profileEffectsCount(_effects.length),
+                context.l10n.profileEffectsCount(items.length),
                 size: 12.5,
                 variant: TextVariant.semiBold,
                 color: colorScheme.onSurfaceVariant,
@@ -1113,7 +1346,17 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
           ),
         ),
         Expanded(
-          child: GridView.builder(
+          child: items.isEmpty
+              ? Center(
+                  child: AnymeXText(
+                    _viewFilter == _ClosetViewFilter.owned
+                        ? 'No owned effects yet'
+                        : 'No effects saved in your watchlist',
+                    color: colorScheme.onSurfaceVariant,
+                    size: 13,
+                  ),
+                )
+              : GridView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
@@ -1121,11 +1364,12 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
             ),
-            itemCount: _effects.length,
+            itemCount: items.length,
             itemBuilder: (context, index) {
-              final item = _effects[index];
+              final item = items[index];
               final isSelected = _previewEffectUrl == item.url;
               final unlocked = _isUnlocked(item.id, item.pointsRequired);
+              final isOwned = _isOwnedRecord(item.id);
               final thumb = item.thumbnailUrl ?? item.url;
 
               return GestureDetector(
@@ -1145,58 +1389,68 @@ class _DecorationClosetSheetState extends State<DecorationClosetSheet>
                       width: isSelected ? 2.0 : 1.0,
                     ),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Stack(
                     children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: CachedNetworkImage(
-                            imageUrl: thumb,
-                            fit: BoxFit.contain,
-                            placeholder: (_, __) => const Center(
-                              child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: CachedNetworkImage(
+                                imageUrl: thumb,
+                                fit: BoxFit.contain,
+                                placeholder: (_, __) => const Center(
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  ),
+                                ),
+                                errorWidget: (_, __, ___) =>
+                                    const Icon(Icons.auto_awesome, size: 24),
                               ),
                             ),
-                            errorWidget: (_, __, ___) =>
-                                const Icon(Icons.auto_awesome, size: 24),
                           ),
-                        ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                            child: AnymeXText(
+                              item.title,
+                              size: 10.5,
+                              variant: isSelected
+                                  ? TextVariant.bold
+                                  : TextVariant.regular,
+                              color: isSelected
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurface,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (!unlocked)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1.5),
+                              margin: const EdgeInsets.only(bottom: 4),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: AnymeXText(
+                                '★ ${item.pointsRequired}',
+                                size: 9,
+                                variant: TextVariant.bold,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                        ],
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-                        child: AnymeXText(
-                          item.title,
-                          size: 10.5,
-                          variant: isSelected
-                              ? TextVariant.bold
-                              : TextVariant.regular,
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.onSurface,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: _buildWatchlistBadgeButton(
+                            colorScheme, item.id, item.title, isOwned),
                       ),
-                      if (!unlocked)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 1.5),
-                          margin: const EdgeInsets.only(bottom: 4),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: AnymeXText(
-                            '★ ${item.pointsRequired}',
-                            size: 9,
-                            variant: TextVariant.bold,
-                            color: colorScheme.primary,
-                          ),
-                        ),
                     ],
                   ),
                 ),

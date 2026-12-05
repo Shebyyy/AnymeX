@@ -66,9 +66,27 @@ class LeaderboardEntry {
   String get displayPoints => isInfinite ? '∞' : '$realPoints';
 
   factory LeaderboardEntry.fromMap(Map m, {int? rank}) {
-    final role = m['role']?.toString();
-    final isInfinite =
-        m['is_infinite'] == true || role == 'owner' || role == 'app_owner';
+    final customs = m['customizations'] is Map ? m['customizations'] as Map : null;
+    String? role = m['role']?.toString();
+    if (role == null || role.isEmpty) {
+      if (m['is_owner'] == 1 || m['is_owner'] == true) {
+        role = 'owner';
+      } else if (m['is_app_owner'] == 1 || m['is_app_owner'] == true) {
+        role = 'app_owner';
+      } else if (m['is_super_admin'] == 1 || m['is_super_admin'] == true) {
+        role = 'super_admin';
+      } else if (m['is_admin'] == 1 || m['is_admin'] == true) {
+        role = 'admin';
+      } else if (m['is_mod'] == 1 || m['is_mod'] == true) {
+        role = 'moderator';
+      } else {
+        role = 'user';
+      }
+    }
+    final isInfinite = m['is_infinite'] == true ||
+        m['is_infinite'] == 1 ||
+        role == 'owner' ||
+        role == 'app_owner';
     final tier = isInfinite ? 'Elite' : (m['tier']?.toString() ?? 'newcomer');
     final realPoints = _parseInt(m['real_points'] ?? m['points']);
     final roleBonus = _parseInt(m['role_bonus']);
@@ -106,6 +124,7 @@ class LeaderboardEntry {
           m['avatar']?.toString() ??
           (m['user'] is Map ? m['user']['avatar']?.toString() : null),
       avatarDecoration: _cleanDeco(m['avatar_decoration']) ??
+          _cleanDeco(customs?['avatar_decoration']) ??
           _cleanDeco(m['avatarDecoration']) ??
           _cleanDeco(m['decoration']) ??
           _cleanDeco(m['avatar_frame']) ??
@@ -114,6 +133,7 @@ class LeaderboardEntry {
                   _cleanDeco(m['user']['avatarDecoration']))
               : null),
       nameplateTheme: _cleanDeco(m['nameplate_theme']) ??
+          _cleanDeco(customs?['nameplate_theme']) ??
           _cleanDeco(m['nameplateTheme']) ??
           (m['user'] is Map
               ? (_cleanDeco(m['user']['nameplate_theme']) ??

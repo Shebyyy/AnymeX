@@ -9,6 +9,7 @@ import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:dio/dio.dart';
@@ -162,8 +163,8 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _enabled.value = General.discordRpcEnabled.get<bool>(true);
     await _loadToken();
+    await _loadProfile();
     if (_token.value.isNotEmpty && _enabled.value) {
-      await _loadProfile();
       await connect();
     }
   }
@@ -240,6 +241,9 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         final userProfile = DiscordProfile.fromJson(data);
         await _saveProfile(userProfile);
         print('Profile fetched: ${userProfile.displayName}');
+        if (Get.isRegistered<CommentumService>()) {
+          unawaited(Get.find<CommentumService>().syncDiscordFromAnymeX());
+        }
       } else if (response.statusCode == 401) {
         print('Invalid token, logging out');
         await logout();

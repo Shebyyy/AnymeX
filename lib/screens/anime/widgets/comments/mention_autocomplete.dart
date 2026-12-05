@@ -318,6 +318,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
                                   userId: userId,
                                   avatarUrl: avatar,
                                   size: 28,
+                                  clientType: 'unified',
                                 ),
                               const SizedBox(width: 10),
                               Expanded(

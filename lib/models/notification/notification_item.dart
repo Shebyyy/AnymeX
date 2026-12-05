@@ -45,31 +45,36 @@ class NotificationItem {
   });
 
   factory NotificationItem.fromJson(Map<String, dynamic> json) {
+    final rawIsRead = json['is_read'];
     return NotificationItem(
-      id: json['id'] as int? ?? 0,
-      clientType: json['client_type'] as String? ?? '',
-      userId: json['user_id'] as String? ?? '',
-      type: json['type'] as String? ?? '',
-      title: json['title'] as String? ?? '',
-      body: json['body'] as String? ?? '',
+      id: json['id'] is int
+          ? json['id'] as int
+          : int.tryParse(json['id']?.toString() ?? '') ?? 0,
+      clientType: json['client_type']?.toString() ?? '',
+      userId: json['user_id']?.toString() ?? '',
+      type: json['type']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      body: json['body']?.toString() ?? '',
       commentId: json['comment_id']?.toString(),
       mediaId: json['media_id']?.toString(),
-      mediaType: json['media_type'] as String?,
-      mediaTitle: json['media_title'] as String?,
+      mediaType: json['media_type']?.toString(),
+      mediaTitle: json['media_title']?.toString(),
       actorId: json['actor_id']?.toString(),
-      actorUsername: json['actor_username'] as String?,
-      actorAvatar: json['actor_avatar'] as String?,
-      moderatorUsername: json['moderator_username'] as String?,
-      reason: json['reason'] as String?,
-      clickAction: json['click_action'] as String?,
-      isRead: json['is_read'] as bool? ?? false,
+      actorUsername: json['actor_username']?.toString(),
+      actorAvatar: json['actor_avatar']?.toString(),
+      moderatorUsername: json['moderator_username']?.toString(),
+      reason: json['reason']?.toString(),
+      clickAction: json['click_action']?.toString(),
+      isRead: rawIsRead == true || rawIsRead == 1,
       readAt: json['read_at'] != null
-          ? DateTime.tryParse(json['read_at'] as String)
+          ? DateTime.tryParse(json['read_at'].toString())
           : null,
       createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.now()
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
-      metadata: json['metadata'] as Map<String, dynamic>? ?? {},
+      metadata: json['metadata'] is Map
+          ? Map<String, dynamic>.from(json['metadata'])
+          : {},
     );
   }
 

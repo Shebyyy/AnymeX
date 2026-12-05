@@ -2477,6 +2477,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
             children: [
               CommentumAvatar(
                 userId: user.id.toString(),
+                clientType: 'anilist',
                 avatarUrl: user.avatarUrl,
                 size: 22,
               ),

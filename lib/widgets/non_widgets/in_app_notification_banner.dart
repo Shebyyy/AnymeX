@@ -290,6 +290,7 @@ class _InAppBannerWidgetState extends State<_InAppBannerWidget>
         userId: widget.userId,
         avatarUrl: widget.avatarUrl,
         size: 40,
+        clientType: 'unified',
       );
     }
     final url = widget.avatarUrl;

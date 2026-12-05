@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:anymex/controllers/service_handler/service_handler.dart';
-import 'package:anymex/database/comments/comments_db.dart';
 import 'package:anymex/database/comments/model/comment.dart';
 import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
@@ -22,7 +21,6 @@ class CommentSectionController extends GetxController
   CommentSectionController({required this.media, this.initialProgress = 0});
 
   final profile = serviceHandler.onlineService.profileData.value;
-  final commentsDB = CommentsDatabase();
   final commentumService = Get.find<CommentumService>();
 
   bool get isLoggedIn => serviceHandler.onlineService.isLoggedIn.value;
@@ -58,6 +56,10 @@ class CommentSectionController extends GetxController
   final List<Comment> _rawCommentsPool = [];
 
   final RxSet<String> votingComments = <String>{}.obs;
+  final RxMap<String, Map<String, dynamic>> translatedComments =
+      <String, Map<String, dynamic>>{}.obs;
+  final RxSet<String> translatingComments = <String>{}.obs;
+  final RxSet<String> showingOriginalComments = <String>{}.obs;
   final RxString currentSort = 'newest'.obs;
   final RxString replyingToCommentId = ''.obs;
   final Rxn<Comment> activeReplyComment = Rxn<Comment>();
@@ -274,11 +276,12 @@ class CommentSectionController extends GetxController
     _rawCommentsPool.clear();
 
     try {
-      final pageResult = await commentsDB.fetchCommentsPageResult(
+      final pageResult = await commentumService.fetchCommentsPage(
         media.uniqueId,
         sort: currentSort.value,
         page: 1,
         limit: 50,
+        media: media,
       );
 
       final existingIds = <String>{};
@@ -293,7 +296,7 @@ class CommentSectionController extends GetxController
       totalCommentsCount.value = pageResult.total;
       hasMore.value = pageResult.hasMore;
 
-      final organized = commentsDB.organizeComments(_rawCommentsPool,
+      final organized = commentumService.organizeComments(_rawCommentsPool,
           sort: currentSort.value);
       comments.assignAll(organized);
 
@@ -328,11 +331,12 @@ class CommentSectionController extends GetxController
     final nextPage = currentPage.value + 1;
 
     try {
-      final pageResult = await commentsDB.commentumService.fetchCommentsPage(
+      final pageResult = await commentumService.fetchCommentsPage(
         media.uniqueId,
         page: nextPage,
         limit: 50,
         sort: currentSort.value,
+        media: media,
       );
 
       currentPage.value = pageResult.page;
@@ -356,7 +360,7 @@ class CommentSectionController extends GetxController
       // endlessly fetching empty/duplicate pages.
       hasMore.value = pageResult.hasMore && added > 0;
 
-      final organized = commentsDB.organizeComments(_rawCommentsPool,
+      final organized = commentumService.organizeComments(_rawCommentsPool,
           sort: currentSort.value);
       comments.assignAll(organized);
     } catch (e) {
@@ -379,11 +383,12 @@ class CommentSectionController extends GetxController
       currentPage.value = 1;
       _rawCommentsPool.clear();
 
-      final pageResult = await commentsDB.fetchCommentsPageResult(
+      final pageResult = await commentumService.fetchCommentsPage(
         media.uniqueId,
         sort: currentSort.value,
         page: 1,
         limit: 50,
+        media: media,
       );
 
       _rawCommentsPool.addAll(pageResult.comments);
@@ -392,7 +397,7 @@ class CommentSectionController extends GetxController
       totalCommentsCount.value = pageResult.total;
       hasMore.value = pageResult.hasMore;
 
-      final organized = commentsDB.organizeComments(_rawCommentsPool,
+      final organized = commentumService.organizeComments(_rawCommentsPool,
           sort: currentSort.value);
       comments.assignAll(organized);
 
@@ -415,11 +420,12 @@ class CommentSectionController extends GetxController
     if (media.uniqueId.isEmpty) return;
 
     try {
-      final pageResult = await commentsDB.fetchCommentsPageResult(
+      final pageResult = await commentumService.fetchCommentsPage(
         media.uniqueId,
         sort: currentSort.value,
         page: 1,
         limit: (currentPage.value * 50).clamp(50, 200),
+        media: media,
       );
 
       _rawCommentsPool.clear();
@@ -428,7 +434,7 @@ class CommentSectionController extends GetxController
       totalPages.value = pageResult.totalPages;
       hasMore.value = pageResult.hasMore;
 
-      final organized = commentsDB.organizeComments(_rawCommentsPool,
+      final organized = commentumService.organizeComments(_rawCommentsPool,
           sort: currentSort.value);
       comments.assignAll(organized);
     } catch (e) {
@@ -530,8 +536,8 @@ class CommentSectionController extends GetxController
       }
 
       final formattedReply = formatCommentMedia(replyContent.trim());
-      final newComment = await commentsDB.addComment(
-        comment: formattedReply,
+      final newComment = await commentumService.createComment(
+        content: formattedReply,
         mediaId: media.uniqueId,
         media: media,
         tag: tagController.value.text.trim(),
@@ -563,8 +569,8 @@ class CommentSectionController extends GetxController
     isSubmitting.value = true;
     try {
       final formattedComment = formatCommentMedia(commentController.text.trim());
-      final newComment = await commentsDB.addComment(
-        comment: formattedComment,
+      final newComment = await commentumService.createComment(
+        content: formattedComment,
         mediaId: media.uniqueId,
         media: media,
         tag: tagController.value.text.trim(),
@@ -689,8 +695,17 @@ class CommentSectionController extends GetxController
         throw Exception("Invalid comment ID: ${found.id}");
       }
 
-      final result = await commentsDB.likeOrDislikeComment(
-          commentId, originalUserVote, newVote);
+      String voteType = 'remove';
+      if (newVote == 1) {
+        voteType = 'upvote';
+      } else if (newVote == -1) {
+        voteType = 'downvote';
+      }
+
+      final result = await commentumService.voteComment(
+        commentId: commentId,
+        voteType: voteType,
+      );
 
       if (result == null) {
         found.likes = originalLikes;
@@ -742,8 +757,10 @@ class CommentSectionController extends GetxController
         return;
       }
 
-      final updatedComment =
-          await commentsDB.editComment(commentId, newContent);
+      final updatedComment = await commentumService.editComment(
+        commentId: commentId,
+        content: newContent,
+      );
 
       if (updatedComment != null) {
         await backgroundRefresh();
@@ -764,13 +781,15 @@ class CommentSectionController extends GetxController
         return;
       }
 
-      // If mod+ deleting someone else's comment, pass their userId for mod_delete
-      final isOwnComment = comment.userId == profile.id?.toString();
+      final isOwnComment = commentumService.isCurrentUser(
+        comment.userId,
+        linkedAccounts: comment.linkedAccounts,
+      );
       final shouldModDelete = !isOwnComment && canModerate();
       final targetUserId = shouldModDelete ? comment.userId : null;
 
-      final success = await commentsDB.deleteComment(
-        commentId,
+      final success = await commentumService.deleteComment(
+        commentId: commentId,
         userId: targetUserId,
       );
 
@@ -794,8 +813,11 @@ class CommentSectionController extends GetxController
         return;
       }
 
-      final success =
-          await commentsDB.reportComment(commentId, reason, notes: notes);
+      final success = await commentumService.reportComment(
+        commentId: commentId,
+        reason: reason,
+        notes: notes,
+      );
 
       if (success) {
         final index = comments.indexWhere((c) => c.id == comment.id);
@@ -823,7 +845,7 @@ class CommentSectionController extends GetxController
         return;
       }
 
-      final success = await commentsDB.moderateComment(
+      final success = await commentumService.moderateComment(
         action: action,
         commentId: commentId,
         reason: reason,
@@ -848,7 +870,7 @@ class CommentSectionController extends GetxController
     String? targetClientType,
   }) async {
     try {
-      final success = await commentsDB.manageUser(
+      final success = await commentumService.manageUser(
         action: action,
         targetUserId: targetUserId,
         reason: reason,
@@ -868,7 +890,7 @@ class CommentSectionController extends GetxController
   }
 
   Future<List<Map<String, dynamic>>> getReportsQueue() async {
-    return await commentsDB.getReportsQueue();
+    return await commentumService.getReportsQueue();
   }
 
   Future<bool> resolveReport({
@@ -878,7 +900,7 @@ class CommentSectionController extends GetxController
     String? reviewNotes,
     bool deleteComment = false,
   }) async {
-    return await commentsDB.resolveReport(
+    return await commentumService.resolveReport(
       commentId: commentId,
       reporterId: reporterId,
       resolution: resolution,
@@ -889,33 +911,90 @@ class CommentSectionController extends GetxController
 
   Future<Map<String, dynamic>?> getUserInfoFromDb(String targetUserId,
       {String? targetClientType}) async {
-    return await commentsDB.getUserInfo(
+    return await commentumService.getUserInfo(
       targetUserId: targetUserId,
-      targetClientType: targetClientType ?? serviceHandler.serviceType.value.name,
+      targetClientType: targetClientType,
     );
   }
 
   Future<Map<String, dynamic>?> getUserHistoryFromDb(String targetUserId,
       {String? targetClientType}) async {
-    return await commentsDB.getUserHistory(
+    return await commentumService.getUserHistory(
       targetUserId: targetUserId,
-      targetClientType: targetClientType ?? serviceHandler.serviceType.value.name,
+      targetClientType: targetClientType,
     );
   }
 
   Future<Map<String, dynamic>?> getUserStatsFromDb() async {
-    return await commentsDB.getUserStats();
+    return await commentumService.getUserStats();
   }
 
   bool canEditComment(Comment comment) {
-    return comment.userId == profile.id?.toString();
+    return commentumService.isCurrentUser(
+      comment.userId,
+      linkedAccounts: comment.linkedAccounts,
+    );
   }
 
   bool canDeleteComment(Comment comment) {
-    if (comment.userId == profile.id?.toString()) {
+    if (canEditComment(comment)) {
       return true;
     }
     return isModerator.value || isAdmin.value;
+  }
+
+  Future<void> translateComment(
+    Comment comment, {
+    String? targetLanguage,
+  }) async {
+    final commentId = int.tryParse(comment.id);
+    if (commentId == null || commentId <= 0) return;
+    if (translatingComments.contains(comment.id)) return;
+
+    final lang = (targetLanguage ??
+            commentumService.preferredTranslateLanguage.value)
+        .trim()
+        .toLowerCase();
+    commentumService.setPreferredTranslateLanguage(lang);
+
+    translatingComments.add(comment.id);
+    try {
+      final res = await commentumService.translateComment(
+        commentId: commentId,
+        targetLanguage: lang,
+      );
+      if (res == null) {
+        snackBar('Translation unavailable right now');
+        return;
+      }
+      final alreadyTarget =
+          res['is_already_target'] == true || res['is_already_target'] == 1;
+      final translated = res['translated_content']?.toString();
+      if (alreadyTarget || translated == null || translated.trim().isEmpty) {
+        snackBar(
+            'Already in ${res['language_name']?.toString() ?? lang.toUpperCase()}');
+        return;
+      }
+      translatedComments[comment.id] = {
+        'translated_content': translated,
+        'original_language': res['original_language']?.toString() ?? '',
+        'language_name': res['language_name']?.toString() ?? '',
+        'target_language': lang,
+      };
+      showingOriginalComments.remove(comment.id);
+    } catch (_) {
+      snackBar('Translation unavailable right now');
+    } finally {
+      translatingComments.remove(comment.id);
+    }
+  }
+
+  void toggleTranslationOriginal(String commentId) {
+    if (showingOriginalComments.contains(commentId)) {
+      showingOriginalComments.remove(commentId);
+    } else {
+      showingOriginalComments.add(commentId);
+    }
   }
 
   bool canModerate() {
@@ -951,7 +1030,7 @@ class CommentSectionController extends GetxController
       return userPointsCache[userId];
     }
     try {
-      final points = await commentsDB.getUserPoints(targetUserId: userId);
+      final points = await commentumService.getUserPoints(targetUserId: userId);
       if (points != null) {
         userPointsCache[userId] = points;
       }

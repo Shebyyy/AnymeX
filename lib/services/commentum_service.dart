@@ -1,21 +1,24 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
-import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/comments/model/comment.dart';
 import 'package:anymex/database/comments/model/discord_badge.dart';
-import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/database/comments/model/leaderboard_entry.dart';
+import 'package:anymex/database/comments/model/user_customization.dart';
+import 'package:anymex/database/comments/model/user_points.dart';
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/notification/announcement.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/notification.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 
 class CommentsPageResult {
   final List<Comment> comments;
@@ -45,17 +48,42 @@ class CommentsPageResult {
 }
 
 class CommentumService extends GetxController {
+  // ---------------------------------------------------------------------------
+  // Base URL, Headers & Session State
+  // ---------------------------------------------------------------------------
+
   String get _baseUrl {
     final envBase = (dotenv.env['COMMENTS_BASE_URL'] ?? '').trim();
     if (envBase.isEmpty) {
       throw StateError('COMMENTS_BASE_URL is missing in .env');
     }
-    return envBase.endsWith('/')
+    var clean = envBase.endsWith('/')
         ? envBase.substring(0, envBase.length - 1)
         : envBase;
+    if (clean.endsWith('/api')) {
+      clean = clean.substring(0, clean.length - 4);
+    } else if (clean.endsWith('/v1')) {
+      clean = clean.substring(0, clean.length - 3);
+    }
+    return clean;
   }
 
   String get baseUrl => _baseUrl;
+
+  String get _apiToken {
+    final key = (dotenv.env['COMMENTS_API_TOKEN'] ??
+            dotenv.env['COMMENTS_CLIENT_KEY'] ??
+            '')
+        .trim();
+    return key;
+  }
+
+  Uri _v1Uri(String path, [Map<String, String>? query]) {
+    final cleanPath = path.startsWith('/') ? path : '/$path';
+    final uri = Uri.parse('$_baseUrl/v1$cleanPath');
+    if (query == null || query.isEmpty) return uri;
+    return uri.replace(queryParameters: query);
+  }
 
   final RxString currentUserRole = 'user'.obs;
   final RxInt unreadNotificationCount = 0.obs;
@@ -72,59 +100,165 @@ class CommentumService extends GetxController {
   final RxString currentUserNameplateTheme = ''.obs;
   final RxString currentUserProfileEffect = ''.obs;
   final RxList<String> unlockedCustomizations = <String>[].obs;
+  final RxList<String> watchlistCustomizations = <String>[].obs;
   final Rxn<UserPoints> currentUserPoints = Rxn<UserPoints>();
   final Rx<Map<String, dynamic>> currentUserLinkedAccounts =
       Rx<Map<String, dynamic>>({});
+  final Rxn<Map<String, dynamic>> currentUserDiscord =
+      Rxn<Map<String, dynamic>>();
+  final RxString currentUserPrimaryTracker = ''.obs;
+
+  final RxString preferredTranslateLanguage = 'en'.obs;
+
   final Set<String> _registeredClientTypes = {};
+  final Map<String, Map<String, dynamic>> _publicProfileCache = {};
+
+  // Cached catalog lists (previously separated into CustomizationRepository)
+  List<AvatarDecorationItem>? _cachedDecorations;
+  List<CustomizationItem>? _cachedNameplates;
+  List<CustomizationItem>? _cachedEffects;
+  List<AnimeBannerItem>? _cachedBanners;
+  Map<String, List<AnimeBannerItem>>? _categorizedBanners;
+
+  String? _accessToken;
+  String? _refreshToken;
+  String? _unifiedUserId;
+  Future<bool>? _inFlightAuth;
 
   Profile? get currentUser => serviceHandler.profileData.value;
-  String? get currentUserId => currentUser?.id?.toString();
+  String? get currentTrackerUserId => currentUser?.id?.toString();
+  String? get currentUserId =>
+      (_unifiedUserId != null && _unifiedUserId!.isNotEmpty)
+          ? _unifiedUserId
+          : currentTrackerUserId;
   String? get currentUsername => currentUser?.name;
   String? get currentUserAvatar => currentUser?.avatar;
 
-  Future<UserPoints?> fetchCurrentUserPoints() async {
-    final uid = currentUserId;
-    if (uid == null) return null;
-    final points = await getUserPoints(targetUserId: uid);
-    if (points != null) {
-      currentUserPoints.value = points;
+  String get _trackerName {
+    final raw = serviceHandler.serviceType.value.name.toLowerCase().trim();
+    if (raw == 'myanimelist') return 'mal';
+    if (raw == 'mal' || raw == 'simkl' || raw == 'anilist') return raw;
+    return 'anilist';
+  }
+
+  String get _clientType => _trackerName;
+  String get activeTracker => _trackerName;
+  String get clientType => _clientType;
+
+  bool isCurrentUser(String? userId, {Map<String, dynamic>? linkedAccounts}) {
+    final id = (userId ?? '').trim();
+    if (id.isEmpty) return false;
+    if (_unifiedUserId != null && _unifiedUserId!.isNotEmpty && id == _unifiedUserId) {
+      return true;
     }
-    return points;
+    if (currentTrackerUserId != null && id == currentTrackerUserId) {
+      return true;
+    }
+    if (linkedAccounts != null) {
+      final alId = linkedAccounts['anilist']?['tracker_user_id']?.toString();
+      final malId = linkedAccounts['mal']?['tracker_user_id']?.toString();
+      final simklId = linkedAccounts['simkl']?['tracker_user_id']?.toString();
+      final activeTrackerId = currentTrackerUserId;
+      if (activeTrackerId != null &&
+          (alId == activeTrackerId ||
+              malId == activeTrackerId ||
+              simklId == activeTrackerId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String _resolveMediaId(String rawMediaId) {
+    if (rawMediaId.contains('*')) {
+      final parts = rawMediaId.split('*');
+      if (parts.length >= 2 && parts[0].trim().isNotEmpty) {
+        return parts[0].trim();
+      }
+    }
+    return rawMediaId.trim();
+  }
+
+  String? _resolveScope(Media? media, String rawMediaId) {
+    if (media != null) {
+      if (media.serviceType.isSimkl) {
+        if (rawMediaId.contains('*')) {
+          final tail = rawMediaId.split('*').last.toLowerCase();
+          if (tail.contains('movie')) return 'movie';
+          if (tail.contains('anime')) return 'anime';
+          return 'tv';
+        }
+        return media.mediaType.isManga ? 'movie' : 'anime';
+      }
+      return media.mediaType.isManga ? 'manga' : 'anime';
+    }
+    return null;
+  }
+
+  Future<String?> get _authToken async {
+    final service = serviceHandler.serviceType.value;
+    if (service.isSimkl) {
+      return AuthKeys.simklAuthToken.get<String?>();
+    } else if (service.isMal) {
+      return AuthKeys.malAuthToken.get<String?>();
+    } else {
+      return AuthKeys.authToken.get<String?>();
+    }
+  }
+
+  String? getTokenForService(String serviceType) {
+    final lower = serviceType.toLowerCase();
+    if (lower == 'anilist') {
+      return AuthKeys.authToken.get<String?>();
+    } else if (lower == 'mal' || lower == 'myanimelist') {
+      return AuthKeys.malAuthToken.get<String?>();
+    } else if (lower == 'simkl') {
+      return AuthKeys.simklAuthToken.get<String?>();
+    }
+    return null;
   }
 
   @override
   void onInit() {
     super.onInit();
-    _loadLocalRenderPrefs();
-    ever(serviceHandler.serviceType, (_) {
-      _tryRegisterFcm();
-      getUserRole();
-      fetchUserCustomizations();
-      fetchCurrentUserPoints();
+    _loadLocalPrefs();
+    ever(serviceHandler.serviceType, (_) async {
+      await _bootstrapUserSession();
     });
-    ever(serviceHandler.profileData, (_) {
-      _tryRegisterFcm();
-      refreshUnreadCount();
-      getUserRole();
-      fetchUserCustomizations();
-      fetchCurrentUserPoints();
+    ever(serviceHandler.profileData, (_) async {
+      await _bootstrapUserSession();
     });
-    Future.delayed(const Duration(seconds: 1), () {
-      _tryRegisterFcm();
-      refreshUnreadCount();
-      getUserRole();
-      fetchUserCustomizations();
-      fetchCurrentUserPoints();
+    Future.delayed(const Duration(seconds: 1), () async {
+      await _bootstrapUserSession();
     });
   }
 
-  void _loadLocalRenderPrefs() {
+  Future<void> _bootstrapUserSession() async {
+    final ok = await ensureSession();
+    if (ok) {
+      await Future.wait([
+        _tryRegisterFcm(),
+        refreshUnreadCount(),
+        fetchCurrentUserPoints(),
+        syncDiscordFromAnymeX(),
+      ]);
+    } else {
+      unreadNotificationCount.value = 0;
+    }
+  }
+
+  void _loadLocalPrefs() {
     renderAvatarDecorations.value =
         CommentKeys.renderAvatarDecorations.get<bool>(true);
     renderNameplates.value = CommentKeys.renderNameplates.get<bool>(true);
     renderProfileEffects.value =
         CommentKeys.renderProfileEffects.get<bool>(true);
     renderBanners.value = CommentKeys.renderBanners.get<bool>(true);
+    _accessToken = CommentKeys.commentumAccessToken.get<String?>();
+    _refreshToken = CommentKeys.commentumRefreshToken.get<String?>();
+    _unifiedUserId = CommentKeys.commentumUserId.get<String?>();
+    preferredTranslateLanguage.value =
+        CommentKeys.commentumPreferredLang.get<String>('en');
   }
 
   void saveRenderPref(CommentKeys key, bool value) {
@@ -142,87 +276,487 @@ class CommentumService extends GetxController {
       case CommentKeys.renderBanners:
         renderBanners.value = value;
         break;
+      default:
+        break;
     }
   }
 
-  Future<void> _tryRegisterFcm() async {
-    final clientType = _clientType;
-    final userId = currentUserId;
-    if (userId == null) return;
-    if (_registeredClientTypes.contains(clientType)) return;
-    if (!Get.isRegistered<NotificationService>()) return;
+  void setPreferredTranslateLanguage(String lang) {
+    final norm = lang.trim().toLowerCase();
+    if (norm.isEmpty) return;
+    preferredTranslateLanguage.value = norm;
+    CommentKeys.commentumPreferredLang.set(norm);
+  }
 
-    final ns = Get.find<NotificationService>();
-    final token = ns.getToken();
-    if (token == null) return;
+  void _clearLocalSession() {
+    _accessToken = null;
+    _refreshToken = null;
+    _unifiedUserId = null;
+    currentUserRole.value = 'user';
+    currentUserDecoration.value = '';
+    currentUserBanner.value = '';
+    currentUserBannerTheme.value = '';
+    currentUserNameplateTheme.value = '';
+    currentUserProfileEffect.value = '';
+    unlockedCustomizations.clear();
+    watchlistCustomizations.clear();
+    currentUserPoints.value = null;
+    currentUserLinkedAccounts.value = {};
+    currentUserDiscord.value = null;
+    currentUserPrimaryTracker.value = '';
+    CommentKeys.commentumAccessToken.delete();
+    CommentKeys.commentumRefreshToken.delete();
+    CommentKeys.commentumUserId.delete();
+  }
 
-    final success = await registerFcmToken(token);
-    if (success) {
-      _registeredClientTypes.add(clientType);
+  void _applyUserProfilePayload(Map<String, dynamic> user) {
+    final uid = user['id']?.toString();
+    if (uid != null && uid.isNotEmpty) {
+      _unifiedUserId = uid;
+      CommentKeys.commentumUserId.set(uid);
+    }
+
+    String role = 'user';
+    if (user['is_owner'] == 1 || user['is_owner'] == true) {
+      role = 'owner';
+    } else if (user['is_app_owner'] == 1 || user['is_app_owner'] == true) {
+      role = 'app_owner';
+    } else if (user['is_super_admin'] == 1 || user['is_super_admin'] == true) {
+      role = 'super_admin';
+    } else if (user['is_admin'] == 1 || user['is_admin'] == true) {
+      role = 'admin';
+    } else if (user['is_mod'] == 1 || user['is_mod'] == true) {
+      role = 'moderator';
+    }
+    currentUserRole.value = role;
+
+    final customs = user['customizations'] is Map
+        ? Map<String, dynamic>.from(user['customizations'])
+        : user;
+    currentUserDecoration.value =
+        customs['avatar_decoration']?.toString() ?? '';
+    currentUserBannerTheme.value = customs['banner_theme']?.toString() ?? '';
+    currentUserBanner.value =
+        (customs['banner_theme'] ?? user['banner_url'] ?? '').toString();
+    currentUserNameplateTheme.value =
+        customs['nameplate_theme']?.toString() ?? '';
+    currentUserProfileEffect.value =
+        customs['profile_effect_url']?.toString() ?? '';
+
+    if (user['unlocked_customizations'] is List) {
+      unlockedCustomizations.assignAll(
+        (user['unlocked_customizations'] as List).map((e) => e.toString()),
+      );
+    }
+    if (user['watchlist_customizations'] is List) {
+      watchlistCustomizations.assignAll(
+        (user['watchlist_customizations'] as List).map((e) => e.toString()),
+      );
+    }
+    if (user['linked_accounts'] is Map) {
+      currentUserLinkedAccounts.value =
+          Map<String, dynamic>.from(user['linked_accounts']);
+    }
+    if (user['discord'] is Map) {
+      currentUserDiscord.value = Map<String, dynamic>.from(user['discord']);
+    } else if (user.containsKey('discord') && user['discord'] == null) {
+      currentUserDiscord.value = null;
+    }
+    if (user['primary_tracker'] != null) {
+      currentUserPrimaryTracker.value = user['primary_tracker'].toString();
     }
   }
 
-  Future<String?> get _authToken async {
-    final service = serviceHandler.serviceType.value;
-    if (service.isSimkl) {
-      return AuthKeys.simklAuthToken.get<String?>();
-    } else if (service.isMal) {
-      return AuthKeys.malAuthToken.get<String?>();
-    } else {
-      return AuthKeys.authToken.get<String?>();
+  Map<String, String> _buildHeaders({bool includeAuth = true}) {
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+    };
+    final apiTok = _apiToken;
+    if (apiTok.isNotEmpty) {
+      headers['X-Api-Token'] = apiTok;
+    }
+    if (includeAuth && _accessToken != null && _accessToken!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $_accessToken';
+    }
+    return headers;
+  }
+
+  Future<bool> login({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _accessToken != null &&
+        _accessToken!.isNotEmpty &&
+        _unifiedUserId != null &&
+        _unifiedUserId!.isNotEmpty) {
+      return true;
+    }
+    if (_inFlightAuth != null) {
+      return await _inFlightAuth!;
+    }
+    _inFlightAuth = _performLogin();
+    try {
+      return await _inFlightAuth!;
+    } finally {
+      _inFlightAuth = null;
     }
   }
 
-  String? get _anilistToken => AuthKeys.authToken.get<String?>();
+  Future<bool> ensureSession() async {
+    if (_accessToken != null && _accessToken!.isNotEmpty) {
+      return true;
+    }
+    if (_refreshToken != null && _refreshToken!.isNotEmpty) {
+      if (await _refreshSession()) return true;
+    }
+    return await login(forceRefresh: true);
+  }
 
-  String? getTokenForService(String serviceType) {
-    final lower = serviceType.toLowerCase();
-    if (lower == 'anilist') {
-      return AuthKeys.authToken.get<String?>();
-    } else if (lower == 'mal' || lower == 'myanimelist') {
-      return AuthKeys.malAuthToken.get<String?>();
-    } else if (lower == 'simkl') {
-      return AuthKeys.simklAuthToken.get<String?>();
+  Future<bool> _performLogin() async {
+    try {
+      final activeTracker = _trackerName;
+      final activeTok = await _authToken;
+      final alTok = AuthKeys.authToken.get<String?>();
+      final malTok = AuthKeys.malAuthToken.get<String?>();
+      final simklTok = AuthKeys.simklAuthToken.get<String?>();
+
+      final tokens = <Map<String, String>>[];
+      if (activeTok != null && activeTok.trim().isNotEmpty) {
+        tokens.add({'tracker': activeTracker, 'access_token': activeTok.trim()});
+      }
+      if (activeTracker != 'anilist' && alTok != null && alTok.trim().isNotEmpty) {
+        tokens.add({'tracker': 'anilist', 'access_token': alTok.trim()});
+      }
+      if (activeTracker != 'mal' && malTok != null && malTok.trim().isNotEmpty) {
+        tokens.add({'tracker': 'mal', 'access_token': malTok.trim()});
+      }
+      if (activeTracker != 'simkl' &&
+          simklTok != null &&
+          simklTok.trim().isNotEmpty) {
+        tokens.add({'tracker': 'simkl', 'access_token': simklTok.trim()});
+      }
+
+      if (tokens.isEmpty) {
+        _clearLocalSession();
+        return false;
+      }
+
+      final response = await http
+          .post(
+            _v1Uri('/auth/login'),
+            headers: _buildHeaders(includeAuth: false),
+            body: json.encode({'tokens': tokens}),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final jwt = data['access_token']?.toString() ?? '';
+        final refresh = data['refresh_token']?.toString() ?? '';
+        if (jwt.isNotEmpty) {
+          _accessToken = jwt;
+          CommentKeys.commentumAccessToken.set(jwt);
+        }
+        if (refresh.isNotEmpty) {
+          _refreshToken = refresh;
+          CommentKeys.commentumRefreshToken.set(refresh);
+        }
+        if (data['user'] is Map) {
+          _applyUserProfilePayload(Map<String, dynamic>.from(data['user']));
+        }
+        return _accessToken != null && _accessToken!.isNotEmpty;
+      }
+      Logger.i('Commentum v3 login failed (${response.statusCode}): ${response.body}');
+      return false;
+    } catch (e) {
+      Logger.i('Commentum v3 login error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> _refreshSession() async {
+    final rt = _refreshToken;
+    if (rt == null || rt.isEmpty) return false;
+    try {
+      final response = await http
+          .post(
+            _v1Uri('/auth/refresh'),
+            headers: _buildHeaders(includeAuth: false),
+            body: json.encode({'refresh_token': rt}),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final jwt = data['access_token']?.toString() ?? '';
+        final newRt = data['refresh_token']?.toString() ?? '';
+        if (jwt.isNotEmpty) {
+          _accessToken = jwt;
+          CommentKeys.commentumAccessToken.set(jwt);
+        }
+        if (newRt.isNotEmpty) {
+          _refreshToken = newRt;
+          CommentKeys.commentumRefreshToken.set(newRt);
+        }
+        if (data['user'] is Map) {
+          _applyUserProfilePayload(Map<String, dynamic>.from(data['user']));
+        }
+        return _accessToken != null && _accessToken!.isNotEmpty;
+      }
+    } catch (e) {
+      Logger.i('Commentum v3 refresh error: $e');
+    }
+    _refreshToken = null;
+    CommentKeys.commentumRefreshToken.delete();
+    return false;
+  }
+
+  Future<void> logout() async {
+    try {
+      if (_accessToken != null && _accessToken!.isNotEmpty) {
+        await http
+            .post(
+              _v1Uri('/auth/logout'),
+              headers: _buildHeaders(includeAuth: true),
+            )
+            .timeout(const Duration(seconds: 8));
+      }
+    } catch (_) {}
+    _clearLocalSession();
+  }
+
+  bool get _hasAnyTrackerToken =>
+      (AuthKeys.authToken.get<String?>()?.trim().isNotEmpty ?? false) ||
+      (AuthKeys.malAuthToken.get<String?>()?.trim().isNotEmpty ?? false) ||
+      (AuthKeys.simklAuthToken.get<String?>()?.trim().isNotEmpty ?? false);
+
+  Future<void> onTrackerLogout() async {
+    if (!_hasAnyTrackerToken) {
+      await logout();
+      return;
+    }
+    await login(forceRefresh: true);
+  }
+
+  Future<http.Response?> _request(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool authRequired = false,
+    bool optionalAuth = true,
+    bool retryOn401 = true,
+  }) async {
+    if (authRequired) {
+      final ok = await ensureSession();
+      if (!ok) return null;
+    } else if (optionalAuth && _accessToken == null && _hasAnyTrackerToken) {
+      await ensureSession();
+    }
+
+    final uri = _v1Uri(path, query);
+    final encodedBody = body == null ? null : json.encode(body);
+    final headers = _buildHeaders(includeAuth: authRequired || optionalAuth);
+
+    Future<http.Response> send() {
+      switch (method.toUpperCase()) {
+        case 'GET':
+          return http.get(uri, headers: headers).timeout(const Duration(seconds: 15));
+        case 'POST':
+          return http
+              .post(uri, headers: headers, body: encodedBody)
+              .timeout(const Duration(seconds: 15));
+        case 'PATCH':
+          return http
+              .patch(uri, headers: headers, body: encodedBody)
+              .timeout(const Duration(seconds: 15));
+        case 'PUT':
+          return http
+              .put(uri, headers: headers, body: encodedBody)
+              .timeout(const Duration(seconds: 15));
+        case 'DELETE':
+          return http
+              .delete(uri, headers: headers, body: encodedBody)
+              .timeout(const Duration(seconds: 15));
+        default:
+          throw UnsupportedError('HTTP method $method not supported');
+      }
+    }
+
+    var res = await send();
+    if (res.statusCode == 401 && retryOn401 && (authRequired || optionalAuth)) {
+      _accessToken = null;
+      final refreshed = await _refreshSession() || await login(forceRefresh: true);
+      if (refreshed) {
+        final retryHeaders = _buildHeaders(includeAuth: true);
+        switch (method.toUpperCase()) {
+          case 'GET':
+            res = await http.get(uri, headers: retryHeaders).timeout(const Duration(seconds: 15));
+            break;
+          case 'POST':
+            res = await http
+                .post(uri, headers: retryHeaders, body: encodedBody)
+                .timeout(const Duration(seconds: 15));
+            break;
+          case 'PATCH':
+            res = await http
+                .patch(uri, headers: retryHeaders, body: encodedBody)
+                .timeout(const Duration(seconds: 15));
+            break;
+          case 'PUT':
+            res = await http
+                .put(uri, headers: retryHeaders, body: encodedBody)
+                .timeout(const Duration(seconds: 15));
+            break;
+          case 'DELETE':
+            res = await http
+                .delete(uri, headers: retryHeaders, body: encodedBody)
+                .timeout(const Duration(seconds: 15));
+            break;
+        }
+      }
+    }
+    return res;
+  }
+
+  Future<Map<String, dynamic>?> fetchMe() async {
+    try {
+      final res = await _request('GET', '/auth/me', authRequired: true);
+      if (res != null && res.statusCode == 200) {
+        final data = json.decode(res.body) as Map<String, dynamic>;
+        if (data['user'] is Map) {
+          final user = Map<String, dynamic>.from(data['user']);
+          _applyUserProfilePayload(user);
+          return user;
+        }
+      }
+    } catch (e) {
+      Logger.i('Error in fetchMe: $e');
     }
     return null;
   }
 
-  String get _clientType => serviceHandler.serviceType.value.name;
+  // ---------------------------------------------------------------------------
+  // Comments, Media Resolve, Translation, Replies & Votes
+  // ---------------------------------------------------------------------------
 
-  Future<CommentsPageResult> fetchCommentsPage(String mediaId,
-      {int page = 1, int limit = 50, String sort = 'newest'}) async {
+  List<Comment> organizeComments(List<Comment> comments, {String sort = 'newest'}) {
+    final Map<int, Comment> commentMap = {};
+    final List<Comment> parentComments = [];
+
+    for (final comment in comments) {
+      final commentId = int.tryParse(comment.id) ?? 0;
+      commentMap[commentId] = comment;
+    }
+
+    for (final comment in comments) {
+      final parentId = comment.parentId;
+      if (parentId == null || parentId == 0) {
+        parentComments.add(comment);
+      } else {
+        final parent = commentMap[parentId];
+        if (parent != null) {
+          parent.replies ??= [];
+          if (!parent.replies!.any((r) => r.id == comment.id)) {
+            parent.replies!.add(comment);
+          }
+        } else {
+          parentComments.add(comment);
+        }
+      }
+    }
+
+    switch (sort) {
+      case 'oldest':
+        parentComments.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        break;
+      case 'top':
+      case 'highest_rated':
+        parentComments.sort((a, b) {
+          final scoreA = a.likes - a.dislikes;
+          final scoreB = b.likes - b.dislikes;
+          if (scoreB != scoreA) return scoreB.compareTo(scoreA);
+          return b.createdAt.compareTo(a.createdAt);
+        });
+        break;
+      case 'controversial':
+        parentComments.sort((a, b) {
+          final totalA = a.likes + a.dislikes;
+          final totalB = b.likes + b.dislikes;
+          if (totalB != totalA) return totalB.compareTo(totalA);
+          return b.createdAt.compareTo(a.createdAt);
+        });
+        break;
+      case 'newest':
+      default:
+        parentComments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        break;
+    }
+
+    for (final parent in parentComments) {
+      if (parent.replies != null && parent.replies!.isNotEmpty) {
+        parent.replies!.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      }
+    }
+
+    final pinned = parentComments.where((c) => c.pinned == true).toList();
+    final unpinned = parentComments.where((c) => c.pinned != true).toList();
+    return [...pinned, ...unpinned];
+  }
+
+  Future<CommentsPageResult> fetchCommentsPage(
+    String mediaId, {
+    int page = 1,
+    int limit = 50,
+    String sort = 'newest',
+    Media? media,
+    String? label,
+    int? tag,
+  }) async {
     try {
-      final response = await http.get(
-        Uri.parse(
-            '$_baseUrl/media?media_id=$mediaId&client_type=$_clientType&page=$page&limit=$limit&sort=$sort'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
+      final cleanId = _resolveMediaId(mediaId);
+      final scope = _resolveScope(media, mediaId);
+      final apiSort = sort == 'top' ? 'highest_rated' : sort;
+      final query = <String, String>{
+        'page': page.toString(),
+        'limit': limit.clamp(1, 100).toString(),
+        'sort': apiSort,
+        if (scope != null && scope.isNotEmpty) 'scope': scope,
+        if (label != null && label.isNotEmpty) 'label': label,
+        if (tag != null) 'tag': tag.toString(),
+      };
+
+      final response = await _request(
+        'GET',
+        '/media/$_trackerName/$cleanId/comments',
+        query: query,
+        optionalAuth: true,
       );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
         final commentsList = data['comments'] as List<dynamic>? ?? [];
         final pagination = data['pagination'] as Map<String, dynamic>? ?? {};
 
-        final comments = commentsList
-            .map((commentData) => _mapCommentumToAnymeXComment(commentData))
+        final mapped = commentsList
+            .map((c) => _mapCommentumToAnymeXComment(Map<String, dynamic>.from(c)))
             .toList();
+        final organized = organizeComments(mapped, sort: sort);
 
-        final total = (pagination['total'] as num?)?.toInt() ?? comments.length;
-        final totalPages = (pagination['totalPages'] as num?)?.toInt() ??
+        final total = (pagination['total_roots'] as num?)?.toInt() ??
+            (data['stats']?['total_roots'] as num?)?.toInt() ??
+            organized.length;
+        final totalPages = (pagination['total_pages'] as num?)?.toInt() ??
             (limit > 0 ? (total / limit).ceil() : 1);
         final currentPage = (pagination['page'] as num?)?.toInt() ?? page;
 
         return CommentsPageResult(
-          comments: comments,
+          comments: organized,
           total: total,
-          totalPages: totalPages,
+          totalPages: totalPages < 1 ? 1 : totalPages,
           page: currentPage,
           limit: limit,
         );
       } else {
-        Logger.i('Failed to fetch comments: ${response.statusCode}');
+        Logger.i('Failed to fetch comments: ${response?.statusCode}');
         return CommentsPageResult.empty(page: page, limit: limit);
       }
     } catch (e) {
@@ -231,8 +765,12 @@ class CommentumService extends GetxController {
     }
   }
 
-  Future<List<Comment>> fetchComments(String mediaId,
-      {int page = 1, int limit = 50, String sort = 'newest'}) async {
+  Future<List<Comment>> fetchComments(
+    String mediaId, {
+    int page = 1,
+    int limit = 50,
+    String sort = 'newest',
+  }) async {
     final pageResult =
         await fetchCommentsPage(mediaId, page: page, limit: limit, sort: sort);
     return pageResult.comments;
@@ -245,84 +783,45 @@ class CommentumService extends GetxController {
     required String content,
     int? parentId,
   }) async {
-    if (currentUserId == null) {
-      Logger.i('User not logged in');
-      return null;
-    }
-
+    if (currentUserId == null) return null;
     try {
-      int? parseYear(dynamic airedValue) {
-        if (airedValue == null) return 2069;
+      final cleanId = _resolveMediaId(mediaId);
+      final scope = _resolveScope(media, mediaId);
+      final tagMatch = RegExp(r'\d+').firstMatch(tag);
+      final int? parsedTag =
+          tagMatch != null ? int.tryParse(tagMatch.group(0)!) : null;
+      final labels = <String>[
+        if (tag.trim().isNotEmpty) tag.trim(),
+      ];
 
-        final airedStr = airedValue.toString();
-
-        final year = int.tryParse(airedStr);
-        if (year != null) return year;
-
-        if (airedStr.contains('-')) {
-          final yearStr = airedStr.split('-')[0];
-          return int.tryParse(yearStr);
-        }
-
-        return 2069;
-      }
-
-      final token = await _authToken;
-
-      final requestBody = {
-        'action': 'create',
-        'client_type': _clientType,
+      final body = <String, dynamic>{
+        'tracker': _trackerName,
+        'media_id': cleanId,
+        if (scope != null && scope.isNotEmpty) 'scope': scope,
         'content': content,
-        if (token != null) 'access_token': token,
-        if (token != null) 'token': token,
-        if (_anilistToken != null && _anilistToken!.isNotEmpty)
-          'anilist_token': _anilistToken,
-        'user_info': {
-          "user_id": currentUserId,
-          "username": currentUsername,
-          if (currentUserAvatar != null) "avatar": currentUserAvatar,
-          if (currentUserDecoration.value.isNotEmpty)
-            "avatar_decoration": currentUserDecoration.value,
-          if (currentUserBanner.value.isNotEmpty)
-            "banner_url": currentUserBanner.value,
-        },
-        'media_info': {
-          "media_id": mediaId,
-          "type": serviceHandler.serviceType.value.isSimkl
-              ? media.id.split('*').last
-              : media.mediaType.name,
-          "title": media.title,
-          "year": parseYear(media.aired),
-          "poster": media.poster,
-        },
-        'tag': tag,
+        if (parsedTag != null) 'tag': parsedTag,
+        if (labels.isNotEmpty) 'labels': labels,
         if (parentId != null) 'parent_id': parentId,
       };
 
-      Logger.i('Creating comment with body: ${json.encode(requestBody)}');
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/comments'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode(requestBody),
+      final response = await _request(
+        'POST',
+        '/comments',
+        body: body,
+        authRequired: true,
       );
 
-      Logger.i('Comment creation response status: ${response.statusCode}');
-      Logger.i('Comment creation response status: ${response.body}');
-
-      if (response.statusCode == 201) {
-        final data = json.decode(response.body);
-        Logger.i('Comment creation response data: ${json.encode(data)}');
+      if (response != null && response.statusCode == 201) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
         final commentData = data['comment'];
-        return _mapCommentumToAnymeXComment(commentData);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to create comment: ${error['error'] ?? 'Unknown error'}');
-        return null;
+        if (commentData is Map) {
+          return _mapCommentumToAnymeXComment(
+              Map<String, dynamic>.from(commentData));
+        }
+      } else if (response != null) {
+        Logger.i('Failed to create comment (${response.statusCode}): ${response.body}');
       }
+      return null;
     } catch (e) {
       Logger.i('Error creating comment: $e');
       return null;
@@ -333,50 +832,26 @@ class CommentumService extends GetxController {
     required int commentId,
     required String content,
   }) async {
-    if (currentUserId == null) {
-      Logger.i('User not logged in');
-      return null;
-    }
-
-    final token = await _authToken;
-    if (token == null) {
-      Logger.i('No auth token available');
-      return null;
-    }
-
+    if (currentUserId == null) return null;
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/comments'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode({
-          'action': 'edit',
-          'comment_id': commentId,
-          'client_type': _clientType,
-          'user_info': {
-            "user_id": currentUserId,
-            "username": currentUsername,
-            if (currentUserAvatar != null) "avatar": currentUserAvatar,
-          },
-          'access_token': token,
-          'token': token,
-          if (_anilistToken != null && _anilistToken!.isNotEmpty)
-            'anilist_token': _anilistToken,
-          'content': content,
-        }),
+      final response = await _request(
+        'PATCH',
+        '/comments/$commentId',
+        body: {'content': content},
+        authRequired: true,
       );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
         final commentData = data['comment'];
-        return _mapCommentumToAnymeXComment(commentData);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to edit comment: ${error['error'] ?? 'Unknown error'}');
-        return null;
+        if (commentData is Map) {
+          return _mapCommentumToAnymeXComment(
+              Map<String, dynamic>.from(commentData));
+        }
+      } else if (response != null) {
+        Logger.i('Failed to edit comment (${response.statusCode}): ${response.body}');
       }
+      return null;
     } catch (e) {
       Logger.i('Error editing comment: $e');
       return null;
@@ -386,68 +861,49 @@ class CommentumService extends GetxController {
   Future<bool> deleteComment({
     required int commentId,
     String? userId,
+    String? reason,
   }) async {
-    final targetUserId = userId ?? currentUserId;
-    if (targetUserId == null) {
-      Logger.i('User not logged in');
-      return false;
-    }
-
-    final isModDelete = userId != null && userId != currentUserId;
-    final token = await _authToken;
-
-    if (isModDelete && token == null) {
-      Logger.i('Admin token required for deleting others\' comments');
-      return false;
-    }
-
+    if (currentUserId == null) return false;
     try {
-      Map<String, dynamic> body;
-      if (isModDelete) {
-        body = {
-          'action': 'mod_delete',
-          'comment_id': commentId,
-          'client_type': _clientType,
-          'access_token': token,
-          'token': token,
-          if (_anilistToken != null && _anilistToken!.isNotEmpty)
-            'anilist_token': _anilistToken,
-        };
-      } else {
-        body = {
-          'action': 'delete',
-          'comment_id': commentId,
-          'user_info': {
-            "user_id": targetUserId,
-            "username": currentUsername,
-            "avatar": currentUserAvatar,
-          },
-          if (token != null) 'access_token': token,
-          if (token != null) 'token': token,
-          if (_anilistToken != null && _anilistToken!.isNotEmpty)
-            'anilist_token': _anilistToken,
-        };
-      }
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/comments'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode(body),
+      final response = await _request(
+        'DELETE',
+        '/comments/$commentId',
+        body: (reason != null && reason.trim().isNotEmpty)
+            ? {'reason': reason.trim()}
+            : null,
+        authRequired: true,
       );
-
-      if (response.statusCode == 200) {
-        return true;
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to delete comment: ${error['error'] ?? 'Unknown error'}');
-        return false;
-      }
+      return response != null && response.statusCode == 200;
     } catch (e) {
       Logger.i('Error deleting comment: $e');
       return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> translateComment({
+    required int commentId,
+    String targetLanguage = 'en',
+  }) async {
+    if (currentUserId == null) return null;
+    try {
+      final lang = targetLanguage.trim().isEmpty
+          ? 'en'
+          : targetLanguage.trim().toLowerCase();
+      final response = await _request(
+        'POST',
+        '/comments/$commentId/translate',
+        body: {'target_language': lang},
+        authRequired: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        return json.decode(response.body) as Map<String, dynamic>;
+      }
+      Logger.i(
+          'Failed to translate comment $commentId (${response?.statusCode}): ${response?.body}');
+      return null;
+    } catch (e) {
+      Logger.i('Error translating comment: $e');
+      return null;
     }
   }
 
@@ -455,49 +911,30 @@ class CommentumService extends GetxController {
     required int commentId,
     required String voteType,
   }) async {
-    if (currentUserId == null) {
-      Logger.i('User not logged in');
-      return null;
-    }
-
-    final token = await _authToken;
-
+    if (currentUserId == null) return null;
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/votes'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode({
-          'comment_id': commentId,
-          'user_info': {
-            "user_id": currentUserId,
-            "username": currentUsername,
-            if (currentUserAvatar != null) "avatar": currentUserAvatar,
-          },
-          'vote_type': voteType,
-          if (token != null) 'access_token': token,
-          if (token != null) 'token': token,
-          if (_anilistToken != null && _anilistToken!.isNotEmpty)
-            'anilist_token': _anilistToken,
-        }),
+      final response = await _request(
+        'PUT',
+        '/comments/$commentId/vote',
+        body: {'vote_type': voteType},
+        authRequired: true,
       );
 
-      print('Response of upvote: ${response.body}');
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final myVote = data['my_vote'];
+        String userVoteStr = 'none';
+        if (myVote == 1) userVoteStr = 'upvote';
+        if (myVote == -1) userVoteStr = 'downvote';
         return {
-          'upvotes': data['upvotes'],
-          'downvotes': data['downvotes'],
-          'voteScore': data['voteScore'],
-          'userVote': data['userVote'],
+          'upvotes': data['upvotes'] ?? 0,
+          'downvotes': data['downvotes'] ?? 0,
+          'voteScore': data['vote_score'] ?? 0,
+          'userVote': userVoteStr,
+          'my_vote': myVote ?? 0,
         };
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to vote on comment: ${error['error'] ?? 'Unknown error'}');
-        return null;
       }
+      return null;
     } catch (e) {
       Logger.i('Error voting on comment: $e');
       return null;
@@ -509,350 +946,134 @@ class CommentumService extends GetxController {
     required String reason,
     String? notes,
   }) async {
-    if (currentUserId == null) {
-      Logger.i('User not logged in');
-      return false;
-    }
-
-    final token = await _authToken;
-
+    if (currentUserId == null) return false;
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/reports'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode({
-          'action': 'create',
-          'comment_id': commentId,
-          'reporter_info': {
-            'user_id': currentUserId,
-            'username': currentUsername,
-          },
+      final response = await _request(
+        'POST',
+        '/comments/$commentId/report',
+        body: {
           'reason': reason,
-          'notes': notes,
-          if (token != null) 'access_token': token,
-          if (token != null) 'token': token,
-          if (_anilistToken != null && _anilistToken!.isNotEmpty)
-            'anilist_token': _anilistToken,
-        }),
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        },
+        authRequired: true,
       );
-
-      if (response.statusCode == 201) {
-        return true;
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to report comment: ${error['error'] ?? 'Unknown error'}');
-        return false;
-      }
+      return response != null &&
+          (response.statusCode == 201 || response.statusCode == 200);
     } catch (e) {
       Logger.i('Error reporting comment: $e');
       return false;
     }
   }
 
-  Future<List<Map<String, dynamic>>> getReportsQueue() async {
-    if (currentUserId == null) {
-      return [];
-    }
+  // ---------------------------------------------------------------------------
+  // Reports & Moderation
+  // ---------------------------------------------------------------------------
 
-    final token = await _authToken;
-    if (token == null) {
-      Logger.i('No auth token available');
-      return [];
-    }
-
+  Future<List<Map<String, dynamic>>> getReportsQueue({
+    String status = 'pending',
+  }) async {
+    if (currentUserId == null) return [];
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/reports'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode({
-          'action': 'get_queue',
-          'client_type': _clientType,
-          'access_token': token,
-        }),
+      final response = await _request(
+        'GET',
+        '/reports',
+        query: {'status': status, 'limit': '50'},
+        authRequired: true,
       );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        return List<Map<String, dynamic>>.from(data['reports'] ?? []);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to get reports queue: ${error['error'] ?? 'Unknown error'}');
-        return [];
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final raw = List<Map<String, dynamic>>.from(data['reports'] ?? []);
+        return raw.map((r) => _normalizeReportItem(r)).toList();
       }
+      return [];
     } catch (e) {
       Logger.i('Error getting reports queue: $e');
       return [];
     }
   }
 
+  Map<String, dynamic> _normalizeReportItem(Map<String, dynamic> r) {
+    return {
+      ...r,
+      'id': r['id'],
+      'comment_id': r['comment_id'],
+      'reporter_id': r['reporter_id']?.toString() ?? '',
+      'reporter_username': r['reporter_username']?.toString() ?? '',
+      'comment_deleted': r['comment_deleted'] == 1 || r['comment_deleted'] == true,
+      'username': r['author_username'] ?? r['username'],
+    };
+  }
+
   Future<bool> resolveReport({
     required int commentId,
     String? reporterId,
+    int? reportId,
     required String resolution,
     String? reviewNotes,
     bool deleteComment = false,
   }) async {
-    if (currentUserId == null) {
-      Logger.i('User not logged in');
-      return false;
-    }
-
-    final token = await _authToken;
-    if (token == null) {
-      Logger.i('No auth token available');
-      return false;
-    }
-
+    if (currentUserId == null) return false;
     try {
-      final body = <String, dynamic>{
-        'action': 'resolve',
-        'comment_id': commentId,
-        'client_type': _clientType,
-        'access_token': token,
-        'resolution': resolution,
-        if (reporterId != null && reporterId.isNotEmpty)
-          'reporter_info': {'user_id': reporterId},
-        if (reviewNotes != null) 'review_notes': reviewNotes,
-        if (deleteComment) 'delete_comment': true,
-      };
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/reports'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode(body),
-      );
-
-      if (response.statusCode == 200) {
-        return true;
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to resolve report: ${error['error'] ?? 'Unknown error'}');
-        return false;
+      int? targetReportId = reportId;
+      if (targetReportId == null) {
+        final queue = await getReportsQueue(status: 'pending');
+        for (final r in queue) {
+          final cid = int.tryParse(r['comment_id']?.toString() ?? '');
+          if (cid == commentId) {
+            targetReportId = int.tryParse(r['id']?.toString() ?? '');
+            if (targetReportId != null) break;
+          }
+        }
       }
+      if (targetReportId == null) return false;
+
+      final response = await _request(
+        'POST',
+        '/reports/$targetReportId/resolve',
+        body: {
+          'resolution': resolution,
+          if (reviewNotes != null && reviewNotes.trim().isNotEmpty)
+            'review_notes': reviewNotes.trim(),
+          if (deleteComment) 'delete_comment': true,
+        },
+        authRequired: true,
+      );
+      return response != null && response.statusCode == 200;
     } catch (e) {
       Logger.i('Error resolving report: $e');
       return false;
     }
   }
 
-  Future<Map<String, dynamic>?> getUserInfo({
-    required String targetUserId,
-    String? targetClientType,
-  }) async {
-    if (currentUserId == null) {
-      return null;
-    }
-
-    final token = await _authToken;
-    if (token == null) {
-      Logger.i('No auth token available');
-      return null;
-    }
-
-    try {
-      final body = <String, dynamic>{
-        'action': 'get_user_info',
-        'target_user_id': targetUserId,
-        'client_type': _clientType,
-        'access_token': token,
-      };
-      if (targetClientType != null) {
-        body['target_client_type'] = targetClientType;
-      }
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode(body),
-      );
-
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to get user info: ${error['error'] ?? 'Unknown error'}');
-        return null;
-      }
-    } catch (e) {
-      Logger.i('Error getting user info: $e');
-      return null;
-    }
-  }
-
-  Future<Map<String, dynamic>?> getUserHistory({
-    required String targetUserId,
-    String? targetClientType,
-  }) async {
-    if (currentUserId == null) {
-      return null;
-    }
-
-    final token = await _authToken;
-    if (token == null) {
-      Logger.i('No auth token available');
-      return null;
-    }
-
-    try {
-      final body = <String, dynamic>{
-        'action': 'get_user_history',
-        'target_user_id': targetUserId,
-        'client_type': _clientType,
-        'access_token': token,
-      };
-      if (targetClientType != null) {
-        body['target_client_type'] = targetClientType;
-      }
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode(body),
-      );
-
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to get user history: ${error['error'] ?? 'Unknown error'}');
-        return null;
-      }
-    } catch (e) {
-      Logger.i('Error getting user history: $e');
-      return null;
-    }
-  }
-
-  Future<Map<String, dynamic>?> listUsers({
-    String? targetClientType,
-    String? role,
-    bool? banned,
-    bool? muted,
-    bool? shadowBanned,
-    int page = 1,
-    int limit = 50,
-  }) async {
-    if (currentUserId == null) return null;
-    final token = await _authToken;
-    if (token == null) return null;
-
-    try {
-      final body = <String, dynamic>{
-        'action': 'list_users',
-        'client_type': _clientType,
-        'access_token': token,
-        'page': page,
-        'limit': limit,
-      };
-      if (targetClientType != null) {
-        body['target_client_type'] = targetClientType;
-      }
-      if (role != null) body['role'] = role;
-      if (banned != null) body['banned'] = banned;
-      if (muted != null) body['muted'] = muted;
-      if (shadowBanned != null) body['shadow_banned'] = shadowBanned;
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      );
-
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i('Failed to list users: ${error['error'] ?? 'Unknown error'}');
-        return null;
-      }
-    } catch (e) {
-      Logger.i('Error listing users: $e');
-      return null;
-    }
-  }
-
-  Future<Map<String, dynamic>?> searchUsers({
-    required String username,
-    String? targetClientType,
-  }) async {
-    if (currentUserId == null) return null;
-    final token = await _authToken;
-    if (token == null) return null;
-
-    try {
-      final body = <String, dynamic>{
-        'action': 'search_users',
-        'client_type': _clientType,
-        'access_token': token,
-        'username': username.trim(),
-      };
-      if (targetClientType != null) {
-        body['target_client_type'] = targetClientType;
-      }
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      );
-
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to search users: ${error['error'] ?? 'Unknown error'}');
-        return null;
-      }
-    } catch (e) {
-      Logger.i('Error searching users: $e');
-      return null;
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> searchUsersPublic({
-    required String username,
-  }) async {
+  Future<List<Map<String, dynamic>>> getModerationQueue() async {
     if (currentUserId == null) return [];
-    final token = await _authToken;
-    if (token == null) return [];
-
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'search_users_public',
-          'client_type': _clientType,
-          'access_token': token,
-          'username': username.trim(),
-          'target_client_type': _clientType,
-        }),
+      final response = await _request(
+        'GET',
+        '/moderation/comments',
+        query: {'limit': '50'},
+        authRequired: true,
       );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        return List<Map<String, dynamic>>.from(data['users'] ?? []);
-      } else {
-        return [];
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final raw = List<Map<String, dynamic>>.from(data['comments'] ?? []);
+        return raw.map((c) {
+          final author = c['author'] is Map
+              ? Map<String, dynamic>.from(c['author'])
+              : <String, dynamic>{};
+          return {
+            ...c,
+            'username': author['username'] ?? c['username'],
+            'user_avatar': author['avatar_url'] ?? c['user_avatar'],
+            'deleted': c['deleted'] == 1 || c['deleted'] == true,
+            'pinned': c['pinned'] == 1 || c['pinned'] == true,
+            'locked': c['locked'] == 1 || c['locked'] == true,
+          };
+        }).toList();
       }
+      return [];
     } catch (e) {
-      Logger.i('Error searching users publicly: $e');
+      Logger.i('Error getting moderation queue: $e');
       return [];
     }
   }
@@ -862,88 +1083,53 @@ class CommentumService extends GetxController {
     required int commentId,
     required String reason,
   }) async {
-    if (currentUserId == null) {
-      Logger.i('User not logged in');
-      return false;
-    }
-
-    final token = await _authToken;
-    if (token == null) {
-      Logger.i('No auth token available');
-      return false;
-    }
-
+    if (currentUserId == null) return false;
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/moderation'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode({
-          'action': action,
-          'comment_id': commentId,
-          'client_type': _clientType,
-          'access_token': token,
-          'reason': reason,
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        return true;
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to moderate comment: ${error['error'] ?? 'Unknown error'}');
-        return false;
+      http.Response? response;
+      switch (action) {
+        case 'pin_comment':
+          response = await _request(
+            'POST',
+            '/comments/$commentId/pin',
+            body: {'reason': reason},
+            authRequired: true,
+          );
+          break;
+        case 'unpin_comment':
+          response = await _request(
+            'DELETE',
+            '/comments/$commentId/pin',
+            body: {'reason': reason},
+            authRequired: true,
+          );
+          break;
+        case 'lock_thread':
+          response = await _request(
+            'POST',
+            '/comments/$commentId/lock',
+            body: {'reason': reason},
+            authRequired: true,
+          );
+          break;
+        case 'unlock_thread':
+          response = await _request(
+            'DELETE',
+            '/comments/$commentId/lock',
+            body: {'reason': reason},
+            authRequired: true,
+          );
+          break;
+        case 'delete_comment':
+        case 'mod_delete':
+          return await deleteComment(commentId: commentId, reason: reason);
+        default:
+          Logger.i('Unsupported moderation action: $action');
+          return false;
       }
+      return response != null && response.statusCode == 200;
     } catch (e) {
       Logger.i('Error moderating comment: $e');
       return false;
-    }
-  }
-
-  Future<Map<String, dynamic>?> getUserStats({
-    String? targetClientType,
-  }) async {
-    if (currentUserId == null) {
-      return null;
-    }
-
-    final token = await _authToken;
-    if (token == null) {
-      Logger.i('No auth token available');
-      return null;
-    }
-
-    try {
-      final body = <String, dynamic>{
-        'action': 'get_user_stats',
-        'client_type': _clientType,
-        'access_token': token,
-      };
-      if (targetClientType != null) {
-        body['target_client_type'] = targetClientType;
-      }
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode(body),
-      );
-
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to get user stats: ${error['error'] ?? 'Unknown error'}');
-        return null;
-      }
-    } catch (e) {
-      Logger.i('Error getting user stats: $e');
-      return null;
     }
   }
 
@@ -957,98 +1143,808 @@ class CommentumService extends GetxController {
     String? targetClientType,
     String? role,
   }) async {
-    if (currentUserId == null) {
-      Logger.i('User not logged in');
-      return false;
-    }
-
-    final token = await _authToken;
-    if (token == null) {
-      Logger.i('No auth token available');
-      return false;
-    }
-
+    if (currentUserId == null) return false;
     try {
-      final body = <String, dynamic>{
-        'action': action,
-        'target_user_id': targetUserId,
-        'client_type': _clientType,
-        'access_token': token,
-        'reason': reason,
-      };
-
-      if (targetClientType != null) {
-        body['target_client_type'] = targetClientType;
-      } else {
-        body['target_client_type'] = _clientType;
+      http.Response? response;
+      switch (action) {
+        case 'warn_user':
+        case 'warn':
+          response = await _request(
+            'POST',
+            '/users/$targetUserId/warn',
+            body: {
+              'reason': reason,
+              if (severity != null) 'severity': severity,
+            },
+            authRequired: true,
+          );
+          break;
+        case 'unwarn_user':
+        case 'unwarn':
+          response = await _request(
+            'POST',
+            '/users/$targetUserId/unwarn',
+            body: {'reason': reason},
+            authRequired: true,
+          );
+          break;
+        case 'mute_user':
+        case 'mute':
+          response = await _request(
+            'POST',
+            '/users/$targetUserId/mute',
+            body: {
+              'reason': reason,
+              if (duration != null) 'duration_hours': duration,
+            },
+            authRequired: true,
+          );
+          break;
+        case 'unmute_user':
+        case 'unmute':
+          response = await _request(
+            'DELETE',
+            '/users/$targetUserId/mute',
+            body: {'reason': reason},
+            authRequired: true,
+          );
+          break;
+        case 'ban_user':
+        case 'ban':
+        case 'shadow_ban':
+          response = await _request(
+            'POST',
+            '/users/$targetUserId/ban',
+            body: {
+              'reason': reason,
+              if (duration != null) 'duration_hours': duration,
+            },
+            authRequired: true,
+          );
+          break;
+        case 'unban_user':
+        case 'unban':
+          response = await _request(
+            'DELETE',
+            '/users/$targetUserId/ban',
+            body: {'reason': reason},
+            authRequired: true,
+          );
+          break;
+        case 'change_role':
+        case 'promote_user':
+        case 'demote_user':
+          response = await _request(
+            'PATCH',
+            '/users/$targetUserId/role',
+            body: {
+              'role': role ?? 'user',
+              'reason': reason,
+            },
+            authRequired: true,
+          );
+          break;
+        default:
+          Logger.i('Unsupported manageUser action: $action');
+          return false;
       }
-      if (role != null) body['role'] = role;
-      if (severity != null) body['severity'] = severity;
-      if (duration != null) body['duration'] = duration;
-      if (shadowBan) body['shadow_ban'] = shadowBan;
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode(body),
-      );
-
-      if (response.statusCode == 200) {
-        return true;
-      } else {
-        final error = json.decode(response.body);
-        Logger.i('Failed to manage user: ${error['error'] ?? 'Unknown error'}');
-        return false;
-      }
+      return response != null && response.statusCode == 200;
     } catch (e) {
       Logger.i('Error managing user: $e');
       return false;
     }
   }
 
-  /// Alias for manageUser — used by user_management_page for warn/mute actions
   Future<bool> moderateUser({
     required String action,
     required String targetUserId,
     required String reason,
     int? duration,
     bool shadowBan = false,
-  }) async {
-    return await manageUser(
-      action: action,
-      targetUserId: targetUserId,
-      reason: reason,
-      duration: duration,
-      shadowBan: shadowBan,
-    );
-  }
+  }) =>
+      manageUser(
+        action: action,
+        targetUserId: targetUserId,
+        reason: reason,
+        duration: duration,
+        shadowBan: shadowBan,
+      );
 
-  /// Promote user role — admin+ only
   Future<bool> promoteUser({
     required String targetUserId,
     required String newRole,
     required String reason,
-  }) async {
-    return await manageUser(
-      action: 'promote_user',
-      targetUserId: targetUserId,
-      reason: reason,
-    );
-  }
+  }) =>
+      manageUser(
+        action: 'change_role',
+        targetUserId: targetUserId,
+        role: newRole,
+        reason: reason,
+      );
 
-  /// Demote user role — admin+ only
   Future<bool> demoteUser({
     required String targetUserId,
     required String newRole,
     required String reason,
+  }) =>
+      manageUser(
+        action: 'change_role',
+        targetUserId: targetUserId,
+        role: newRole,
+        reason: reason,
+      );
+
+  // ---------------------------------------------------------------------------
+  // Users, Profiles & Lookup
+  // ---------------------------------------------------------------------------
+
+  Map<String, dynamic> _normalizeUserProfile(Map<String, dynamic> u) {
+    final customs = u['customizations'] is Map
+        ? Map<String, dynamic>.from(u['customizations'])
+        : <String, dynamic>{};
+    final restrictions = u['restrictions'] is Map
+        ? Map<String, dynamic>.from(u['restrictions'])
+        : <String, dynamic>{};
+
+    String role = u['role']?.toString() ?? '';
+    if (role.isEmpty) {
+      if (u['is_owner'] == 1 || u['is_owner'] == true) {
+        role = 'owner';
+      } else if (u['is_app_owner'] == 1 || u['is_app_owner'] == true) {
+        role = 'app_owner';
+      } else if (u['is_super_admin'] == 1 || u['is_super_admin'] == true) {
+        role = 'super_admin';
+      } else if (u['is_admin'] == 1 || u['is_admin'] == true) {
+        role = 'admin';
+      } else if (u['is_mod'] == 1 || u['is_mod'] == true) {
+        role = 'moderator';
+      } else {
+        role = 'user';
+      }
+    }
+
+    final bannerTheme = customs['banner_theme'] ?? u['banner_theme'];
+    final bannerUrl = (bannerTheme != null && bannerTheme.toString().isNotEmpty)
+        ? bannerTheme
+        : u['banner_url'];
+
+    return {
+      ...u,
+      'user_id': u['id']?.toString() ?? u['user_id']?.toString() ?? '',
+      'avatar': u['avatar_url'] ?? u['avatar'],
+      'role': role,
+      'avatar_decoration':
+          customs['avatar_decoration'] ?? u['avatar_decoration'],
+      'banner_theme': bannerTheme,
+      'banner_url': bannerUrl,
+      'nameplate_theme': customs['nameplate_theme'] ?? u['nameplate_theme'],
+      'profile_effect_url':
+          customs['profile_effect_url'] ?? u['profile_effect_url'],
+      'banned': restrictions['banned'] == 1 ||
+          restrictions['banned'] == true ||
+          u['banned'] == true,
+      'banned_until': restrictions['banned_until'] ?? u['banned_until'],
+      'banned_reason': restrictions['banned_reason'] ?? u['banned_reason'],
+      'muted': restrictions['muted'] == 1 ||
+          restrictions['muted'] == true ||
+          u['muted'] == true,
+      'muted_until': restrictions['muted_until'] ?? u['muted_until'],
+      'muted_reason': restrictions['muted_reason'] ?? u['muted_reason'],
+      'warnings': restrictions['warnings_count'] ?? u['warnings'] ?? 0,
+      'client_type': u['primary_tracker'] ?? u['client_type'] ?? 'anilist',
+    };
+  }
+
+  Future<Map<String, dynamic>?> getUserInfo({
+    required String targetUserId,
+    String? targetClientType,
   }) async {
-    return await manageUser(
-      action: 'demote_user',
-      targetUserId: targetUserId,
-      reason: reason,
+    try {
+      final query = <String, String>{
+        if (targetClientType != null && targetClientType.trim().isNotEmpty)
+          'tracker': targetClientType.trim().toLowerCase(),
+      };
+      final response = await _request(
+        'GET',
+        '/users/$targetUserId',
+        query: query,
+        optionalAuth: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final rawUser = data['user'];
+        if (rawUser is Map) {
+          final normalized =
+              _normalizeUserProfile(Map<String, dynamic>.from(rawUser));
+          return {
+            ...normalized,
+            'users': [normalized],
+            'user': normalized,
+          };
+        }
+      }
+      return null;
+    } catch (e) {
+      Logger.i('Error getting user info: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> getUserHistory({
+    required String targetUserId,
+    String? targetClientType,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    try {
+      final query = <String, String>{
+        'page': page.toString(),
+        'limit': limit.toString(),
+        if (targetClientType != null && targetClientType.trim().isNotEmpty)
+          'id_tracker': targetClientType.trim().toLowerCase(),
+      };
+      final response = await _request(
+        'GET',
+        '/users/$targetUserId/comments',
+        query: query,
+        optionalAuth: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        return json.decode(response.body) as Map<String, dynamic>;
+      }
+      return null;
+    } catch (e) {
+      Logger.i('Error getting user history: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> listUsers({
+    String? targetClientType,
+    String? role,
+    bool? banned,
+    bool? muted,
+    bool? shadowBanned,
+    String? queryText,
+    int page = 1,
+    int limit = 50,
+  }) async {
+    try {
+      final query = <String, String>{
+        'page': page.toString(),
+        'limit': limit.toString(),
+        if (role != null && role.isNotEmpty) 'role': role,
+        if (banned != null) 'banned': banned.toString(),
+        if (muted != null) 'muted': muted.toString(),
+        if (queryText != null && queryText.trim().isNotEmpty)
+          'q': queryText.trim(),
+      };
+      final response = await _request(
+        'GET',
+        '/users',
+        query: query,
+        authRequired: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final rawList = List<Map<String, dynamic>>.from(data['users'] ?? []);
+        final normalized = rawList.map(_normalizeUserProfile).toList();
+        return {
+          ...data,
+          'users': normalized,
+        };
+      }
+      return null;
+    } catch (e) {
+      Logger.i('Error listing users: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> searchUsers({
+    required String username,
+    String? targetClientType,
+  }) async {
+    return listUsers(
+      targetClientType: targetClientType,
+      queryText: username,
+      page: 1,
+      limit: 30,
     );
+  }
+
+  Future<List<Map<String, dynamic>>> searchUsersPublic({
+    required String username,
+  }) async {
+    final q = username.trim();
+    if (q.length < 2) return [];
+    try {
+      final response = await _request(
+        'GET',
+        '/users/search',
+        query: {'q': q},
+        optionalAuth: false,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final raw = List<Map<String, dynamic>>.from(data['users'] ?? []);
+        return raw.map(_normalizeUserProfile).toList();
+      }
+      return [];
+    } catch (e) {
+      Logger.i('Error searching users publicly: $e');
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>?> getUserStats({
+    String? targetClientType,
+  }) async {
+    try {
+      final response =
+          await _request('GET', '/ops/stats', optionalAuth: false);
+      if (response != null && response.statusCode == 200) {
+        return json.decode(response.body) as Map<String, dynamic>;
+      }
+      return null;
+    } catch (e) {
+      Logger.i('Error getting stats: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> fetchUserProfile(
+    String userId, {
+    String? clientType,
+    bool forceRefresh = false,
+  }) async {
+    final effectiveTracker = (clientType == 'unified' || clientType == null || clientType.trim().isEmpty)
+        ? null
+        : clientType.trim().toLowerCase();
+    final cacheKey = '${effectiveTracker ?? 'unified'}:$userId';
+    if (!forceRefresh && _publicProfileCache.containsKey(cacheKey)) {
+      return _publicProfileCache[cacheKey];
+    }
+
+    final res = await getUserInfo(
+      targetUserId: userId,
+      targetClientType: effectiveTracker,
+    );
+    if (res != null && res['user'] is Map) {
+      final profile = Map<String, dynamic>.from(res['user']);
+      _publicProfileCache[cacheKey] = profile;
+      return profile;
+    }
+    return null;
+  }
+
+  String? getCachedDecoration(String userId, {String? clientType}) {
+    final effective =
+        (clientType == null || clientType.trim().isEmpty) ? _trackerName : clientType.trim().toLowerCase();
+    final cacheKey = '$effective:$userId';
+    return (_publicProfileCache[cacheKey]?['avatar_decoration'] ??
+            _publicProfileCache['unified:$userId']?['avatar_decoration'])
+        as String?;
+  }
+
+  String? getCachedBanner(String userId, {String? clientType}) {
+    final effective =
+        (clientType == null || clientType.trim().isEmpty) ? _trackerName : clientType.trim().toLowerCase();
+    final cacheKey = '$effective:$userId';
+    return (_publicProfileCache[cacheKey]?['banner_url'] ??
+            _publicProfileCache['unified:$userId']?['banner_url'])
+        as String?;
+  }
+
+  Future<Map<String, dynamic>?> linkAccount({
+    required String targetClientType,
+    required String targetAccessToken,
+  }) async {
+    try {
+      final response = await _request(
+        'POST',
+        '/auth/link',
+        body: {
+          'tracker': targetClientType,
+          'access_token': targetAccessToken,
+        },
+        authRequired: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        if (data['user'] is Map) {
+          _applyUserProfilePayload(Map<String, dynamic>.from(data['user']));
+          return Map<String, dynamic>.from(data['user']);
+        }
+        return data;
+      } else if (response != null) {
+        final err = json.decode(response.body);
+        throw Exception(err['error'] ?? 'Failed to link account');
+      }
+    } catch (e) {
+      Logger.i('Error linking account: $e');
+      rethrow;
+    }
+    return null;
+  }
+
+  Future<bool> unlinkAccount(String serviceToUnlink) async {
+    try {
+      final response = await _request(
+        'DELETE',
+        '/auth/link/${serviceToUnlink.trim().toLowerCase()}',
+        authRequired: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        if (data['user'] is Map) {
+          _applyUserProfilePayload(Map<String, dynamic>.from(data['user']));
+        }
+        return true;
+      }
+      return false;
+    } catch (e) {
+      Logger.i('Error unlinking account: $e');
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> linkDiscord({
+    required String discordUserId,
+    String? discordUsername,
+    String? discordAvatar,
+    String? accessToken,
+  }) async {
+    try {
+      final response = await _request(
+        'POST',
+        '/auth/link/discord',
+        body: {
+          'discord_user_id': discordUserId.trim(),
+          if (discordUsername != null && discordUsername.trim().isNotEmpty)
+            'username': discordUsername.trim(),
+          if (discordAvatar != null && discordAvatar.trim().isNotEmpty)
+            'avatar_url': discordAvatar.trim(),
+          if (accessToken != null && accessToken.trim().isNotEmpty)
+            'access_token': accessToken.trim(),
+        },
+        authRequired: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        if (data['user'] is Map) {
+          _applyUserProfilePayload(Map<String, dynamic>.from(data['user']));
+          return Map<String, dynamic>.from(data['user']);
+        }
+        return data;
+      } else if (response != null) {
+        final err = json.decode(response.body);
+        throw Exception(err['error'] ?? 'Failed to link Discord');
+      }
+    } catch (e) {
+      Logger.i('Error linking Discord: $e');
+      rethrow;
+    }
+    return null;
+  }
+
+  /// Syncs the user's already-authenticated AnymeX Discord session
+  /// (from [DiscordRPCController]) into Commentum without requiring a
+  /// separate Discord ID dialog.
+  Future<bool> syncDiscordFromAnymeX({bool force = false}) async {
+    if (currentUserId == null) return false;
+    if (!Get.isRegistered<DiscordRPCController>()) return false;
+    final profile = DiscordRPCController.instance.profile.value;
+    if (profile == null || profile.id.trim().isEmpty) return false;
+
+    final alreadyLinkedId =
+        currentUserDiscord.value?['discord_user_id']?.toString().trim();
+    if (!force && alreadyLinkedId == profile.id.trim()) {
+      return true;
+    }
+
+    try {
+      await linkDiscord(
+        discordUserId: profile.id,
+        discordUsername: profile.displayName,
+        discordAvatar: profile.avatarUrl,
+      );
+      return true;
+    } catch (e) {
+      Logger.i('Could not sync Discord from AnymeX: $e');
+      return false;
+    }
+  }
+
+  Future<bool> unlinkDiscord() async {
+    try {
+      final response = await _request(
+        'DELETE',
+        '/auth/link/discord',
+        authRequired: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        if (data['user'] is Map) {
+          _applyUserProfilePayload(Map<String, dynamic>.from(data['user']));
+        } else {
+          currentUserDiscord.value = null;
+        }
+        return true;
+      }
+      return false;
+    } catch (e) {
+      Logger.i('Error unlinking Discord: $e');
+      return false;
+    }
+  }
+
+  Future<String?> getOAuthUrl(String provider, {String? redirectUri}) async {
+    try {
+      final query = <String, String>{
+        if (redirectUri != null && redirectUri.trim().isNotEmpty)
+          'redirect_uri': redirectUri.trim(),
+      };
+      final response = await _request(
+        'GET',
+        '/oauth/${provider.trim().toLowerCase()}/url',
+        query: query,
+        optionalAuth: false,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        return data['auth_url']?.toString() ?? data['url']?.toString();
+      }
+    } catch (e) {
+      Logger.i('Error getting OAuth URL for $provider: $e');
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> oauthCallback({
+    required String provider,
+    required String code,
+    required String state,
+    String? redirectUri,
+  }) async {
+    try {
+      final response = await _request(
+        'POST',
+        '/oauth/${provider.trim().toLowerCase()}/callback',
+        body: {
+          'code': code,
+          'state': state,
+          if (redirectUri != null && redirectUri.trim().isNotEmpty)
+            'redirect_uri': redirectUri.trim(),
+        },
+        optionalAuth: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        if (data['access_token'] != null) {
+          _accessToken = data['access_token'].toString();
+          CommentKeys.commentumAccessToken.set(_accessToken!);
+        }
+        if (data['refresh_token'] != null) {
+          _refreshToken = data['refresh_token'].toString();
+          CommentKeys.commentumRefreshToken.set(_refreshToken!);
+        }
+        if (data['user'] is Map) {
+          _applyUserProfilePayload(Map<String, dynamic>.from(data['user']));
+        }
+        return data;
+      }
+    } catch (e) {
+      Logger.i('Error handling OAuth callback for $provider: $e');
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> resolveMedia(
+    String tracker,
+    String mediaId, {
+    String? scope,
+  }) async {
+    try {
+      final response = await _request(
+        'GET',
+        '/media/${tracker.trim().toLowerCase()}/$mediaId/resolve',
+        query: (scope != null && scope.isNotEmpty) ? {'scope': scope} : null,
+        optionalAuth: false,
+      );
+      if (response != null && response.statusCode == 200) {
+        return json.decode(response.body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      Logger.i('Error resolving media: $e');
+    }
+    return null;
+  }
+
+  Future<List<Map<String, dynamic>>> getCommentEdits(int commentId) async {
+    try {
+      final response = await _request(
+        'GET',
+        '/comments/$commentId/edits',
+        optionalAuth: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        return List<Map<String, dynamic>>.from(data['edits'] ?? []);
+      }
+    } catch (e) {
+      Logger.i('Error loading comment edits: $e');
+    }
+    return [];
+  }
+
+  Future<List<Comment>> getCommentReplies(
+    int commentId, {
+    int page = 1,
+    int limit = 20,
+  }) async {
+    try {
+      final response = await _request(
+        'GET',
+        '/comments/$commentId/replies',
+        query: {'page': page.toString(), 'limit': limit.toString()},
+        optionalAuth: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final raw = data['replies'] as List? ?? [];
+        return raw
+            .whereType<Map>()
+            .map((r) => _mapCommentumToAnymeXComment(Map<String, dynamic>.from(r)))
+            .toList();
+      }
+    } catch (e) {
+      Logger.i('Error loading comment replies: $e');
+    }
+    return [];
+  }
+
+  Future<Map<String, dynamic>?> claimPoints({
+    required String refId,
+    String mode = 'ad',
+    int points = 10,
+  }) async {
+    try {
+      final response = await _request(
+        'POST',
+        '/points/claim',
+        body: {'ref_id': refId, 'mode': mode, 'points': points},
+        authRequired: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        await fetchCurrentUserPoints();
+        return json.decode(response.body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      Logger.i('Error claiming points: $e');
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>> fetchAnnouncements({
+    int page = 1,
+    int limit = 20,
+    String? category,
+  }) async {
+    try {
+      final response = await _request(
+        'GET',
+        '/announcements',
+        query: {
+          'page': page.toString(),
+          'limit': limit.toString(),
+          if (category != null && category.isNotEmpty) 'category': category,
+        },
+        optionalAuth: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final items = (data['announcements'] as List? ?? [])
+            .whereType<Map>()
+            .map((a) => Announcement.fromJson(Map<String, dynamic>.from(a)))
+            .toList();
+        return {
+          'announcements': items,
+          'total': data['total'] ?? items.length,
+          'unread_count': data['unread_count'] ?? 0,
+        };
+      }
+    } catch (e) {
+      Logger.i('Error fetching announcements: $e');
+    }
+    return {'announcements': <Announcement>[], 'total': 0, 'unread_count': 0};
+  }
+
+  Future<List<Map<String, dynamic>>> getMyRequests() async {
+    try {
+      final response = await _request('GET', '/requests/me', authRequired: true);
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        return List<Map<String, dynamic>>.from(data['requests'] ?? []);
+      }
+    } catch (e) {
+      Logger.i('Error fetching access requests: $e');
+    }
+    return [];
+  }
+
+  Future<bool> submitRoleRequest({
+    required String requestedRole,
+    required String reason,
+    String? experience,
+  }) async {
+    try {
+      final response = await _request(
+        'POST',
+        '/requests/role',
+        body: {
+          'requested_role': requestedRole,
+          'reason': reason,
+          if (experience != null && experience.trim().isNotEmpty)
+            'experience': experience.trim(),
+        },
+        authRequired: true,
+      );
+      return response != null &&
+          (response.statusCode == 200 || response.statusCode == 201);
+    } catch (e) {
+      Logger.i('Error submitting role request: $e');
+      return false;
+    }
+  }
+
+  Future<String> getUserRole() async {
+    final me = await fetchMe();
+    if (me != null) {
+      return currentUserRole.value;
+    }
+    return currentUserRole.value;
+  }
+
+  Future<bool> isModerator() async {
+    await getUserRole();
+    return ['moderator', 'admin', 'super_admin', 'owner', 'app_owner']
+        .contains(currentUserRole.value);
+  }
+
+  Future<bool> isAdmin() async {
+    await getUserRole();
+    return ['admin', 'super_admin', 'owner', 'app_owner']
+        .contains(currentUserRole.value);
+  }
+
+  Future<bool> isSuperAdmin() async {
+    await getUserRole();
+    return ['super_admin', 'owner', 'app_owner']
+        .contains(currentUserRole.value);
+  }
+
+  Future<bool> isOwner() async {
+    await getUserRole();
+    return ['owner', 'app_owner'].contains(currentUserRole.value);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Points & Leaderboard
+  // ---------------------------------------------------------------------------
+
+  Future<UserPoints?> fetchCurrentUserPoints() async {
+    final uid = _unifiedUserId ?? currentUserId;
+    if (uid == null) return null;
+    final tracker = (_unifiedUserId == null || _unifiedUserId!.isEmpty)
+        ? _trackerName
+        : null;
+    final points =
+        await getUserPoints(targetUserId: uid, targetClientType: tracker);
+    if (points != null) {
+      currentUserPoints.value = points;
+    }
+    return points;
   }
 
   Future<UserPoints?> getUserPoints({
@@ -1056,33 +1952,22 @@ class CommentumService extends GetxController {
     String? targetClientType,
   }) async {
     try {
-      final effectiveClientType = targetClientType ?? _clientType;
-      final body = <String, dynamic>{
-        'action': 'get_user_points',
-        'target_user_id': targetUserId,
-        'target_client_type': effectiveClientType,
-        // Send requester info so backend can determine privacy level
-        if (currentUserId != null) 'requester_user_id': currentUserId,
-        if (currentUserId != null) 'requester_client_type': _clientType,
+      final query = <String, String>{
+        if (targetClientType != null && targetClientType.trim().isNotEmpty)
+          'tracker': targetClientType.trim().toLowerCase(),
       };
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/points'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
+      final response = await _request(
+        'GET',
+        '/users/$targetUserId/points',
+        query: query,
+        optionalAuth: true,
       );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        // Backend wraps in { success: true, data: {...} }
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
         final pointsData = data['data'] as Map? ?? data;
         return UserPoints.fromMap(pointsData);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to get user points: ${error['error'] ?? 'Unknown error'}');
-        return null;
       }
+      return null;
     } catch (e) {
       Logger.i('Error getting user points: $e');
       return null;
@@ -1094,117 +1979,32 @@ class CommentumService extends GetxController {
     String? targetClientType,
   }) async {
     try {
-      final body = <String, dynamic>{
-        'action': 'get_batch_user_points',
-        'user_ids': userIds,
-        'client_type': targetClientType ?? _clientType,
-      };
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/points'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
+      final intIds = userIds
+          .map((e) => int.tryParse(e.trim()))
+          .whereType<int>()
+          .take(100)
+          .toList();
+      if (intIds.isEmpty) return {};
+      final response = await _request(
+        'POST',
+        '/users/points/batch',
+        body: {'user_ids': intIds},
+        optionalAuth: false,
       );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final pointsMap = <String, UserPoints>{};
-        // Backend returns { success: true, users: {...} }
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final out = <String, UserPoints>{};
         final entries = data['users'] as Map? ?? {};
-        entries.forEach((key, value) {
-          pointsMap[key.toString()] = UserPoints.fromMap(value as Map);
+        entries.forEach((k, v) {
+          if (v is Map) out[k.toString()] = UserPoints.fromMap(v);
         });
-        return pointsMap;
-      } else {
-        Logger.i('Failed to get batch user points');
-        return {};
+        return out;
       }
+      return {};
     } catch (e) {
       Logger.i('Error getting batch user points: $e');
       return {};
     }
-  }
-
-  /// Bulk-fetch avatar decorations / banners / linked accounts for up to 100
-  /// users in one request. Results are merged into [_publicProfileCache] so
-  /// every [getCachedDecoration] reader picks them up with no extra calls.
-  Future<Map<String, Map<String, dynamic>>> getBatchCustomizations({
-    required List<String> userIds,
-    String? targetClientType,
-  }) async {
-    final ids = userIds
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toSet()
-        .take(100)
-        .toList();
-    if (ids.isEmpty || currentUserId == null) return {};
-    final token = await _authToken;
-    if (token == null) return {};
-
-    try {
-      final clientType = targetClientType ?? _clientType;
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'get_batch_customizations',
-          'client_type': _clientType,
-          'target_client_type': clientType,
-          'access_token': token,
-          'user_ids': ids,
-        }),
-      );
-
-      if (response.statusCode != 200) return {};
-      final data = json.decode(response.body);
-      final customs = data['customizations'] as Map? ?? {};
-      final out = <String, Map<String, dynamic>>{};
-      customs.forEach((key, value) {
-        if (value is Map) {
-          final id = key.toString();
-          final map = Map<String, dynamic>.from(value);
-          out[id] = map;
-          // Seed the profile cache so getCachedDecoration works instantly.
-          final cacheKey = '$clientType:$id';
-          _publicProfileCache[cacheKey] = {
-            ...?_publicProfileCache[cacheKey],
-            'avatar_decoration': map['avatar_decoration'],
-            'banner_url': map['banner_url'],
-            'banner_theme': map['banner_theme'],
-            'nameplate_theme': map['nameplate_theme'],
-            if (map['linked_accounts'] is Map)
-              'linked_accounts': map['linked_accounts'],
-          };
-        }
-      });
-      return out;
-    } catch (e) {
-      Logger.i('Error getting batch customizations: $e');
-      return {};
-    }
-  }
-
-  /// Prefetch decorations for ids missing from the cache. Fire-and-forget
-  /// safe: skips cached ids, guests, and empty lists.
-  Future<void> prefetchCustomizations(
-    Iterable<String?> userIds, {
-    String? targetClientType,
-  }) async {
-    final clientType = targetClientType ?? _clientType;
-    final missing = <String>{};
-    for (final raw in userIds) {
-      final id = (raw ?? '').trim();
-      if (id.isEmpty || id == 'null') continue;
-      if (getCachedDecoration(id, clientType: clientType) != null) continue;
-      if (_publicProfileCache.containsKey('$clientType:$id')) continue;
-      missing.add(id);
-    }
-    if (missing.isEmpty) return;
-    await getBatchCustomizations(
-      userIds: missing.toList(),
-      targetClientType: clientType,
-    );
   }
 
   Future<Map<String, dynamic>> getLeaderboard({
@@ -1213,37 +2013,32 @@ class CommentumService extends GetxController {
     int limit = 50,
   }) async {
     try {
-      final body = <String, dynamic>{
-        'action': 'get_leaderboard',
-        'target_client_type': targetClientType ?? _clientType,
-        'page': page,
-        'limit': limit,
-      };
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/points'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
+      final response = await _request(
+        'GET',
+        '/points/leaderboard',
+        query: {'page': page.toString(), 'limit': limit.toString()},
+        optionalAuth: false,
       );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
         final entries =
             (data['leaderboard'] as List? ?? []).asMap().entries.map((entry) {
           return LeaderboardEntry.fromMap(
             entry.value as Map,
-            rank: entry.key + 1 + ((page - 1) * limit),
+            rank: (entry.value['rank'] as num?)?.toInt() ??
+                (entry.key + 1 + ((page - 1) * limit)),
           );
         }).toList();
-        final pagination = data['pagination'] as Map<String, dynamic>?;
         return {
           'entries': entries,
-          'pagination': pagination,
+          'pagination': {
+            'total': data['total'] ?? entries.length,
+            'page': data['page'] ?? page,
+            'limit': data['limit'] ?? limit,
+          },
         };
-      } else {
-        Logger.i('Failed to get leaderboard');
-        return {'entries': <LeaderboardEntry>[], 'pagination': null};
       }
+      return {'entries': <LeaderboardEntry>[], 'pagination': null};
     } catch (e) {
       Logger.i('Error getting leaderboard: $e');
       return {'entries': <LeaderboardEntry>[], 'pagination': null};
@@ -1254,242 +2049,286 @@ class CommentumService extends GetxController {
     String? targetClientType,
   }) async {
     try {
-      final body = <String, dynamic>{
-        'action': 'get_points_config',
-        'client_type': targetClientType ?? _clientType,
-      };
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/points'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
-      );
-
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        Logger.i('Failed to get points config');
-        return null;
+      final response =
+          await _request('GET', '/points/config', optionalAuth: false);
+      if (response != null && response.statusCode == 200) {
+        return json.decode(response.body) as Map<String, dynamic>;
       }
+      return null;
     } catch (e) {
       Logger.i('Error getting points config: $e');
       return null;
     }
   }
 
-  Comment _mapCommentumToAnymeXComment(Map<String, dynamic> commentData) {
-    final userVotesData = commentData['user_votes'];
-    Map<String, dynamic> userVotes = {};
-
-    if (userVotesData is String) {
-      try {
-        userVotes = json.decode(userVotesData) as Map<String, dynamic>? ?? {};
-      } catch (_) {
-        userVotes = {};
-      }
-    } else if (userVotesData is Map) {
-      userVotes = Map<String, dynamic>.from(userVotesData);
-    }
-
-    final currentUserVote = userVotes[currentUserId] ?? '0';
-
-    int userVoteValue = 0;
-    if (currentUserVote == 'upvote') {
-      userVoteValue = 1;
-    } else if (currentUserVote == 'downvote') {
-      userVoteValue = -1;
-    }
-
-    String tagValue = 'General';
-    final tagsData = commentData['tags'];
-    if (tagsData is List && tagsData.isNotEmpty) {
-      tagValue = tagsData.first.toString();
-    } else if (tagsData is String && tagsData.isNotEmpty) {
-      try {
-        final parsed = json.decode(tagsData);
-        if (parsed is List && parsed.isNotEmpty) {
-          tagValue = parsed.first.toString();
-        } else {
-          tagValue = tagsData;
-        }
-      } catch (_) {
-        tagValue = tagsData;
-      }
-    }
-
-    List<Comment>? replies;
-    final repliesData = commentData['replies'];
-    if (repliesData is List && repliesData.isNotEmpty) {
-      replies = repliesData
-          .map((r) => _mapCommentumToAnymeXComment(r as Map<String, dynamic>))
-          .toList();
-    }
-
-    return Comment(
-      id: commentData['id'].toString(),
-      contentId: int.tryParse(commentData['media_id'].toString()) ?? 0,
-      userId: commentData['user_id'].toString(),
-      username: commentData['username']?.toString() ?? 'Unknown',
-      avatarUrl: commentData['user_avatar']?.toString(),
-      commentText: commentData['content']?.toString() ?? '',
-      likes: commentData['upvotes'] as int? ?? 0,
-      dislikes: commentData['downvotes'] as int? ?? 0,
-      userVote: userVoteValue,
-      tag: tagValue,
-      createdAt: commentData['created_at']?.toString() ??
-          DateTime.now().toIso8601String(),
-      updatedAt: commentData['updated_at']?.toString() ??
-          DateTime.now().toIso8601String(),
-      deleted: commentData['deleted'] as bool? ?? false,
-      parentId: commentData['parent_id'] as int?,
-      pinned: commentData['pinned'] as bool?,
-      locked: commentData['locked'] as bool?,
-      edited: commentData['edited'] as bool?,
-      editCount: commentData['edit_count'] as int?,
-      moderated: commentData['moderated'] as bool?,
-      moderatedBy: commentData['moderated_by']?.toString(),
-      moderationReason: commentData['moderation_reason']?.toString(),
-      moderationAction: commentData['moderation_action']?.toString(),
-      reported: commentData['reported'] as bool?,
-      reportCount: commentData['report_count'] as int?,
-      reportStatus: commentData['report_status']?.toString(),
-      userRole: commentData['user_role']?.toString(),
-      userTier: commentData['user_tier']?.toString(),
-      userPoints: commentData['user_points'] as int?,
-      avatarDecoration: commentData['avatar_decoration']?.toString(),
-      bannerUrl: commentData['banner_url']?.toString(),
-      bannerTheme: commentData['banner_theme']?.toString(),
-      nameplateTheme: commentData['nameplate_theme']?.toString(),
-      linkedAccounts: commentData['linked_accounts'] is Map
-          ? Map<String, dynamic>.from(commentData['linked_accounts'])
-          : null,
-      badges: commentData['badges'] != null
-          ? (commentData['badges'] as List)
-              .map((b) => DiscordBadge.fromMap(b as Map))
-              .toList()
-          : null,
-      replies: replies,
-    );
-  }
-
-  Future<String> getUserRole() async {
-    if (currentUserId == null) return 'user';
-
-    try {
-      final token = await _authToken;
-      if (token == null) return 'user';
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: json.encode({
-          'action': 'get_user_info',
-          'target_user_id': currentUserId,
-          'client_type': _clientType,
-          'access_token': token,
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final role = data['role'] ?? data['moderator']?['role'];
-        if (role != null) {
-          currentUserRole.value = role;
-          return role;
-        }
-      }
-
-      currentUserRole.value = 'user';
-      return 'user';
-    } catch (e) {
-      Logger.i('Error getting user role: $e');
-      currentUserRole.value = 'user';
-      return 'user';
-    }
-  }
+  // ---------------------------------------------------------------------------
+  // Customizations Catalog, Owned (Already Bought) & Watchlist (Saved)
+  // ---------------------------------------------------------------------------
 
   Future<void> fetchUserCustomizations() async {
-    if (currentUserId == null) return;
+    await fetchMe();
+  }
+
+  Future<List<CustomizationItem>> fetchCatalogItems({
+    String? type,
+    String? category,
+    String? search,
+    int page = 1,
+    int limit = 2000,
+  }) async {
     try {
-      final token = await _authToken;
-      if (token == null) return;
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'get_profile',
-          'client_type': _clientType,
-          'access_token': token,
-        }),
+      final query = <String, String>{
+        'page': page.toString(),
+        'limit': limit.toString(),
+        if (type != null && type.isNotEmpty) 'type': type,
+        if (category != null && category.isNotEmpty) 'category': category,
+        if (search != null && search.isNotEmpty) 'search': search,
+      };
+      final response = await _request(
+        'GET',
+        '/customizations',
+        query: query,
+        optionalAuth: true,
       );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final user = data['user'];
-        if (user != null) {
-          currentUserDecoration.value =
-              user['avatar_decoration']?.toString() ?? '';
-          currentUserBanner.value = user['banner_url']?.toString() ?? '';
-          currentUserBannerTheme.value = user['banner_theme']?.toString() ?? '';
-          currentUserNameplateTheme.value =
-              user['nameplate_theme']?.toString() ?? '';
-          currentUserProfileEffect.value =
-              user['profile_effect_url']?.toString() ?? '';
-          if (user['unlocked_customizations'] is List) {
-            unlockedCustomizations.value =
-                List<String>.from(user['unlocked_customizations']);
+      if (response != null && response.statusCode == 200) {
+        final decoded = json.decode(response.body);
+        final list = decoded is List
+            ? decoded
+            : (decoded is Map ? (decoded['items'] as List? ?? []) : []);
+        if (decoded is Map) {
+          if (decoded['unlocked_ids'] is List) {
+            unlockedCustomizations.assignAll(
+                (decoded['unlocked_ids'] as List).map((e) => e.toString()));
           }
-          if (user['linked_accounts'] is Map) {
-            currentUserLinkedAccounts.value =
-                Map<String, dynamic>.from(user['linked_accounts']);
+          if (decoded['watchlist_ids'] is List) {
+            watchlistCustomizations.assignAll(
+                (decoded['watchlist_ids'] as List).map((e) => e.toString()));
           }
         }
+        return list
+            .whereType<Map>()
+            .map((m) => CustomizationItem.fromJson(Map<String, dynamic>.from(m)))
+            .toList();
       }
     } catch (e) {
-      Logger.i('Error fetching user customizations: $e');
+      Logger.i('Error loading customizations catalog: $e');
     }
+    return [];
   }
 
-  final Map<String, Map<String, dynamic>> _publicProfileCache = {};
-
-  String? getCachedDecoration(String userId, {String clientType = 'anilist'}) {
-    final cacheKey = '$clientType:$userId';
-    return _publicProfileCache[cacheKey]?['avatar_decoration'] as String?;
-  }
-
-  String? getCachedBanner(String userId, {String clientType = 'anilist'}) {
-    final cacheKey = '$clientType:$userId';
-    return _publicProfileCache[cacheKey]?['banner_url'] as String?;
-  }
-
-  Future<Map<String, dynamic>?> fetchUserProfile(
-    String userId, {
-    String clientType = 'anilist',
-    bool forceRefresh = false,
-  }) async {
-    if (currentUserId == null) return null;
-    final cacheKey = '$clientType:$userId';
-    if (!forceRefresh && _publicProfileCache.containsKey(cacheKey)) {
-      return _publicProfileCache[cacheKey];
+  Future<List<AvatarDecorationItem>> loadDecorations(
+      {bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _cachedDecorations != null &&
+        _cachedDecorations!.isNotEmpty) {
+      return _cachedDecorations!;
     }
+    final items = await fetchCatalogItems(type: 'decoration', limit: 2000);
+    _cachedDecorations = items
+        .map((c) => AvatarDecorationItem(
+              id: c.id,
+              title: c.title,
+              file: c.file ?? '',
+              url: c.url,
+              size: c.metadata['size'] is int ? c.metadata['size'] as int : 0,
+              category: c.category,
+              pointsRequired: c.pointsRequired,
+            ))
+        .toList();
+    return _cachedDecorations!;
+  }
 
+  Future<List<CustomizationItem>> loadNameplates(
+      {bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _cachedNameplates != null &&
+        _cachedNameplates!.isNotEmpty) {
+      return _cachedNameplates!;
+    }
+    _cachedNameplates = await fetchCatalogItems(type: 'nameplate', limit: 2000);
+    return _cachedNameplates!;
+  }
+
+  Future<List<CustomizationItem>> loadEffects(
+      {bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedEffects != null && _cachedEffects!.isNotEmpty) {
+      return _cachedEffects!;
+    }
+    _cachedEffects = await fetchCatalogItems(type: 'effect', limit: 2000);
+    return _cachedEffects!;
+  }
+
+  Future<List<AnimeBannerItem>> loadBanners({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedBanners != null && _cachedBanners!.isNotEmpty) {
+      return _cachedBanners!;
+    }
+    final items = await fetchCatalogItems(type: 'banner', limit: 2000);
+    final banners = <AnimeBannerItem>[];
+    final map = <String, List<AnimeBannerItem>>{};
+    for (final c in items) {
+      if (c.title.toLowerCase().contains('featured block') ||
+          c.url.contains('featured_block_url')) {
+        continue;
+      }
+      final b = AnimeBannerItem(
+        id: c.id,
+        title: c.title,
+        banner: c.url,
+        author: c.metadata['author']?.toString() ?? '',
+        series: c.category,
+        pointsRequired: c.pointsRequired,
+      );
+      banners.add(b);
+      map.putIfAbsent(b.series, () => []).add(b);
+    }
+    _cachedBanners = banners;
+    _categorizedBanners = map;
+    return _cachedBanners!;
+  }
+
+  Future<Map<String, List<AnimeBannerItem>>> loadCategorizedBanners(
+      {bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _categorizedBanners != null &&
+        _categorizedBanners!.isNotEmpty) {
+      return _categorizedBanners!;
+    }
+    await loadBanners(forceRefresh: forceRefresh);
+    return _categorizedBanners ?? {};
+  }
+
+  Future<Map<String, dynamic>> getCustomizationLibrary() async {
     try {
       final res =
-          await getUserInfo(targetUserId: userId, targetClientType: clientType);
-      if (res != null &&
-          res['users'] is List &&
-          (res['users'] as List).isNotEmpty) {
-        final user = Map<String, dynamic>.from((res['users'] as List).first);
-        _publicProfileCache[cacheKey] = user;
-        return user;
+          await _request('GET', '/customizations/library', authRequired: true);
+      if (res != null && res.statusCode == 200) {
+        final data = json.decode(res.body) as Map<String, dynamic>;
+        if (data['unlocked_ids'] is List) {
+          unlockedCustomizations.assignAll(
+              (data['unlocked_ids'] as List).map((e) => e.toString()));
+        }
+        if (data['watchlist_ids'] is List) {
+          watchlistCustomizations.assignAll(
+              (data['watchlist_ids'] as List).map((e) => e.toString()));
+        }
+        return data;
       }
     } catch (e) {
-      Logger.i('Error fetching public user profile for $userId: $e');
+      Logger.i('Error loading customization library: $e');
     }
-    return null;
+    return {};
+  }
+
+  Future<List<CustomizationItem>> getOwnedCustomizations({
+    String? type,
+    String? category,
+    String? search,
+    int page = 1,
+    int limit = 500,
+  }) async {
+    try {
+      final res = await _request(
+        'GET',
+        '/customizations/owned',
+        query: {
+          'page': page.toString(),
+          'limit': limit.toString(),
+          if (type != null && type.isNotEmpty) 'type': type,
+          if (category != null && category.isNotEmpty) 'category': category,
+          if (search != null && search.isNotEmpty) 'search': search,
+        },
+        authRequired: true,
+      );
+      if (res != null && res.statusCode == 200) {
+        final data = json.decode(res.body) as Map<String, dynamic>;
+        if (data['ids'] is List) {
+          unlockedCustomizations
+              .assignAll((data['ids'] as List).map((e) => e.toString()));
+        }
+        final list = data['items'] as List? ?? [];
+        return list
+            .whereType<Map>()
+            .map((m) => CustomizationItem.fromJson(Map<String, dynamic>.from(m)))
+            .toList();
+      }
+    } catch (e) {
+      Logger.i('Error loading owned customizations: $e');
+    }
+    return [];
+  }
+
+  Future<List<CustomizationItem>> getWatchlistCustomizations({
+    String? type,
+    String? category,
+    String? search,
+    int page = 1,
+    int limit = 500,
+  }) async {
+    try {
+      final res = await _request(
+        'GET',
+        '/customizations/watchlist',
+        query: {
+          'page': page.toString(),
+          'limit': limit.toString(),
+          if (type != null && type.isNotEmpty) 'type': type,
+          if (category != null && category.isNotEmpty) 'category': category,
+          if (search != null && search.isNotEmpty) 'search': search,
+        },
+        authRequired: true,
+      );
+      if (res != null && res.statusCode == 200) {
+        final data = json.decode(res.body) as Map<String, dynamic>;
+        if (data['ids'] is List) {
+          watchlistCustomizations
+              .assignAll((data['ids'] as List).map((e) => e.toString()));
+        }
+        final list = data['items'] as List? ?? [];
+        return list
+            .whereType<Map>()
+            .map((m) => CustomizationItem.fromJson(Map<String, dynamic>.from(m)))
+            .toList();
+      }
+    } catch (e) {
+      Logger.i('Error loading watchlist customizations: $e');
+    }
+    return [];
+  }
+
+  Future<bool> addToWatchlist(String customizationId) async {
+    try {
+      final res = await _request(
+        'POST',
+        '/customizations/${Uri.encodeComponent(customizationId)}/watchlist',
+        authRequired: true,
+      );
+      if (res != null && res.statusCode == 200) {
+        if (!watchlistCustomizations.contains(customizationId)) {
+          watchlistCustomizations.insert(0, customizationId);
+        }
+        return true;
+      }
+    } catch (e) {
+      Logger.i('Error adding to watchlist: $e');
+    }
+    return false;
+  }
+
+  Future<bool> removeFromWatchlist(String customizationId) async {
+    try {
+      final res = await _request(
+        'DELETE',
+        '/customizations/${Uri.encodeComponent(customizationId)}/watchlist',
+        authRequired: true,
+      );
+      if (res != null && res.statusCode == 200) {
+        watchlistCustomizations.remove(customizationId);
+        return true;
+      }
+    } catch (e) {
+      Logger.i('Error removing from watchlist: $e');
+    }
+    return false;
   }
 
   Future<bool> updateCustomizations({
@@ -1501,36 +2340,30 @@ class CommentumService extends GetxController {
   }) async {
     if (currentUserId == null) return false;
     try {
-      final token = await _authToken;
-      if (token == null) return false;
-
+      final effectiveBanner = bannerTheme ?? bannerUrl;
       final body = <String, dynamic>{
-        'action': 'update_customizations',
-        'client_type': _clientType,
-        'access_token': token,
+        if (avatarDecoration != null) 'avatar_decoration': avatarDecoration,
+        if (effectiveBanner != null) 'banner_theme': effectiveBanner,
+        if (nameplateTheme != null) 'nameplate_theme': nameplateTheme,
+        if (profileEffectUrl != null) 'profile_effect_url': profileEffectUrl,
       };
+      if (body.isEmpty) return true;
 
-      if (avatarDecoration != null) {
-        body['avatar_decoration'] = avatarDecoration;
-      }
-      if (bannerUrl != null) body['banner_url'] = bannerUrl;
-      if (bannerTheme != null) body['banner_theme'] = bannerTheme;
-      if (nameplateTheme != null) body['nameplate_theme'] = nameplateTheme;
-      if (profileEffectUrl != null)
-        body['profile_effect_url'] = profileEffectUrl;
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
+      final response = await _request(
+        'PATCH',
+        '/users/me/customizations',
+        body: body,
+        authRequired: true,
       );
 
-      if (response.statusCode == 200) {
+      if (response != null && response.statusCode == 200) {
         if (avatarDecoration != null) {
           currentUserDecoration.value = avatarDecoration;
         }
-        if (bannerUrl != null) currentUserBanner.value = bannerUrl;
-        if (bannerTheme != null) currentUserBannerTheme.value = bannerTheme;
+        if (effectiveBanner != null) {
+          currentUserBanner.value = effectiveBanner;
+          currentUserBannerTheme.value = effectiveBanner;
+        }
         if (nameplateTheme != null) {
           currentUserNameplateTheme.value = nameplateTheme;
         }
@@ -1546,174 +2379,132 @@ class CommentumService extends GetxController {
     }
   }
 
-  Future<Map<String, dynamic>> unlockCustomization(
-      String customizationId) async {
-    if (currentUserId == null)
+  Future<Map<String, dynamic>> unlockCustomization(String customizationId) async {
+    if (currentUserId == null) {
       return {'success': false, 'error': 'Not logged in'};
+    }
     try {
-      final token = await _authToken;
-      if (token == null) return {'success': false, 'error': 'No auth token'};
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'unlock_customization',
-          'client_type': _clientType,
-          'access_token': token,
-          'customization_id': customizationId,
-        }),
+      final response = await _request(
+        'POST',
+        '/customizations/${Uri.encodeComponent(customizationId)}/unlock',
+        authRequired: true,
       );
-
-      final data = json.decode(response.body);
+      if (response == null) {
+        return {'success': false, 'error': 'Authentication failed'};
+      }
+      final data = json.decode(response.body) as Map<String, dynamic>;
       if (response.statusCode == 200 && data['success'] == true) {
         if (!unlockedCustomizations.contains(customizationId)) {
           unlockedCustomizations.add(customizationId);
         }
+        watchlistCustomizations.remove(customizationId);
         fetchCurrentUserPoints();
-        return Map<String, dynamic>.from(data);
-      } else {
-        return {'success': false, 'error': data['error'] ?? 'Unlock failed'};
+        return data;
       }
+      return {'success': false, 'error': data['error'] ?? 'Unlock failed'};
     } catch (e) {
       Logger.i('Error unlocking customization: $e');
       return {'success': false, 'error': e.toString()};
     }
   }
 
-  Future<Map<String, dynamic>?> linkAccount({
-    required String targetClientType,
-    required String targetAccessToken,
+  Future<Map<String, Map<String, dynamic>>> getBatchCustomizations({
+    required List<String> userIds,
+    String? targetClientType,
   }) async {
-    if (currentUserId == null) return null;
-    try {
-      final token = await _authToken;
-      if (token == null) return null;
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'link_account',
-          'client_type': _clientType,
-          'access_token': token,
-          'target_client_type': targetClientType,
-          'target_access_token': targetAccessToken,
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        if (data['linked_accounts'] is Map) {
-          currentUserLinkedAccounts.value =
-              Map<String, dynamic>.from(data['linked_accounts']);
-        }
-        return data;
-      } else {
-        final err = json.decode(response.body);
-        throw Exception(err['error'] ?? 'Failed to link account');
-      }
-    } catch (e) {
-      Logger.i('Error linking account: $e');
-      rethrow;
-    }
-  }
-
-  Future<bool> unlinkAccount(String serviceToUnlink) async {
-    if (currentUserId == null) return false;
-    try {
-      final token = await _authToken;
-      if (token == null) return false;
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/users'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'unlink_account',
-          'client_type': _clientType,
-          'access_token': token,
-          'service_to_unlink': serviceToUnlink,
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        if (data['linked_accounts'] is Map) {
-          currentUserLinkedAccounts.value =
-              Map<String, dynamic>.from(data['linked_accounts']);
-        }
-        return true;
-      }
-      return false;
-    } catch (e) {
-      Logger.i('Error unlinking account: $e');
-      return false;
-    }
-  }
-
-  Future<bool> isModerator() async {
-    final role = await getUserRole();
-    return ['moderator', 'admin', 'super_admin', 'owner', 'app_owner']
-        .contains(role);
-  }
-
-  Future<bool> isAdmin() async {
-    final role = await getUserRole();
-    return ['admin', 'super_admin', 'owner', 'app_owner'].contains(role);
-  }
-
-  Future<bool> isSuperAdmin() async {
-    final role = await getUserRole();
-    return ['super_admin', 'owner', 'app_owner'].contains(role);
-  }
-
-  Future<bool> isOwner() async {
-    final role = await getUserRole();
-    return ['owner', 'app_owner'].contains(role);
-  }
-
-  Future<List<Map<String, dynamic>>> getModerationQueue() async {
-    if (currentUserId == null) {
-      return [];
-    }
-
-    final token = await _authToken;
-    if (token == null) {
-      Logger.i('No auth token available');
-      return [];
-    }
+    final ids = userIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .take(100)
+        .toList();
+    if (ids.isEmpty) return {};
 
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/moderation'),
-        headers: {
-          'Content-Type': 'application/json',
+      final clientType = targetClientType ?? _trackerName;
+      final response = await _request(
+        'POST',
+        '/users/customizations/batch',
+        body: {
+          'tracker': clientType,
+          'external_ids': ids,
         },
-        body: json.encode({
-          'action': 'get_queue',
-          'client_type': _clientType,
-          'access_token': token,
-        }),
+        optionalAuth: false,
       );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        return List<Map<String, dynamic>>.from(data['comments'] ?? []);
-      } else {
-        final error = json.decode(response.body);
-        Logger.i(
-            'Failed to get moderation queue: ${error['error'] ?? 'Unknown error'}');
-        return [];
-      }
+      if (response == null || response.statusCode != 200) return {};
+      final data = json.decode(response.body) as Map<String, dynamic>;
+      final usersMap = data['users'] as Map? ?? {};
+      final out = <String, Map<String, dynamic>>{};
+      usersMap.forEach((key, value) {
+        if (value is Map) {
+          final id = key.toString();
+          final v = Map<String, dynamic>.from(value);
+          final customs = v['customizations'] is Map
+              ? Map<String, dynamic>.from(v['customizations'])
+              : v;
+          final normalized = <String, dynamic>{
+            ...customs,
+            'banner_url': customs['banner_theme'] ?? v['banner_url'],
+            if (v['linked_accounts'] is Map)
+              'linked_accounts': v['linked_accounts'],
+          };
+          out[id] = normalized;
+          final cacheKey = '$clientType:$id';
+          _publicProfileCache[cacheKey] = {
+            ...?_publicProfileCache[cacheKey],
+            ...normalized,
+          };
+        }
+      });
+      return out;
     } catch (e) {
-      Logger.i('Error getting moderation queue: $e');
-      return [];
+      Logger.i('Error getting batch customizations: $e');
+      return {};
+    }
+  }
+
+  Future<void> prefetchCustomizations(
+    Iterable<String?> userIds, {
+    String? targetClientType,
+  }) async {
+    final clientType = targetClientType ?? _trackerName;
+    final missing = <String>{};
+    for (final raw in userIds) {
+      final id = (raw ?? '').trim();
+      if (id.isEmpty || id == 'null') continue;
+      if (_publicProfileCache.containsKey('$clientType:$id')) continue;
+      missing.add(id);
+    }
+    if (missing.isEmpty) return;
+    await getBatchCustomizations(
+      userIds: missing.toList(),
+      targetClientType: clientType,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Notifications & Announcements
+  // ---------------------------------------------------------------------------
+
+  Future<void> _tryRegisterFcm() async {
+    final clientType = _clientType;
+    if (currentUserId == null) return;
+    if (_registeredClientTypes.contains(clientType)) return;
+    if (!Get.isRegistered<NotificationService>()) return;
+
+    final ns = Get.find<NotificationService>();
+    final token = ns.getToken();
+    if (token == null) return;
+
+    final success = await registerFcmToken(token);
+    if (success) {
+      _registeredClientTypes.add(clientType);
     }
   }
 
   Future<bool> registerFcmToken(String fcmToken) async {
     if (currentUserId == null) return false;
-
     try {
       String appVersion = 'unknown';
       try {
@@ -1721,13 +2512,10 @@ class CommentumService extends GetxController {
         appVersion = pkg.version;
       } catch (_) {}
 
-      final response = await http.post(
-        Uri.parse('$_baseUrl/notifications'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'register_token',
-          'client_type': _clientType,
-          'user_id': currentUserId,
+      final response = await _request(
+        'POST',
+        '/notifications/devices',
+        body: {
           'fcm_token': fcmToken,
           'platform': Platform.isAndroid
               ? 'android'
@@ -1735,15 +2523,10 @@ class CommentumService extends GetxController {
                   ? 'ios'
                   : 'other',
           'app_version': appVersion,
-        }),
+        },
+        authRequired: true,
       );
-
-      if (response.statusCode == 200) {
-        Logger.i('FCM token registered successfully');
-        return true;
-      }
-      Logger.i('Failed to register FCM token: ${response.body}');
-      return false;
+      return response != null && response.statusCode == 200;
     } catch (e) {
       Logger.i('Error registering FCM token: $e');
       return false;
@@ -1752,20 +2535,14 @@ class CommentumService extends GetxController {
 
   Future<bool> unregisterFcmToken(String fcmToken) async {
     if (currentUserId == null) return false;
-
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/notifications'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'unregister_token',
-          'client_type': _clientType,
-          'user_id': currentUserId,
-          'fcm_token': fcmToken,
-        }),
+      final response = await _request(
+        'DELETE',
+        '/notifications/devices',
+        body: {'fcm_token': fcmToken},
+        authRequired: true,
       );
-
-      return response.statusCode == 200;
+      return response != null && response.statusCode == 200;
     } catch (e) {
       Logger.i('Error unregistering FCM token: $e');
       return false;
@@ -1774,21 +2551,20 @@ class CommentumService extends GetxController {
 
   Future<Map<String, bool>> getNotificationPreferences() async {
     if (currentUserId == null) return {};
-
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/notifications'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'get_preferences',
-          'client_type': _clientType,
-          'user_id': currentUserId,
-        }),
+      final response = await _request(
+        'GET',
+        '/notifications/preferences',
+        authRequired: true,
       );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        return Map<String, bool>.from(data['preferences'] ?? {});
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final raw = data['preferences'] as Map? ?? {};
+        final out = <String, bool>{};
+        raw.forEach((k, v) {
+          out[k.toString()] = v == true || v == 1;
+        });
+        return out;
       }
       return {};
     } catch (e) {
@@ -1800,24 +2576,16 @@ class CommentumService extends GetxController {
   Future<bool> updateNotificationPreferences(
       Map<String, bool> preferences) async {
     if (currentUserId == null) return false;
-
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/notifications'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'update_preferences',
-          'client_type': _clientType,
-          'user_id': currentUserId,
-          'preferences': preferences,
-        }),
+      final body = <String, int>{};
+      preferences.forEach((k, v) => body[k] = v ? 1 : 0);
+      final response = await _request(
+        'PATCH',
+        '/notifications/preferences',
+        body: body,
+        authRequired: true,
       );
-
-      if (response.statusCode == 200) {
-        Logger.i('Notification preferences updated');
-        return true;
-      }
-      return false;
+      return response != null && response.statusCode == 200;
     } catch (e) {
       Logger.i('Error updating notification preferences: $e');
       return false;
@@ -1833,125 +2601,31 @@ class CommentumService extends GetxController {
     if (currentUserId == null) {
       return {'notifications': [], 'total': 0, 'unread_count': 0};
     }
-
     try {
-      if (type == 'announcement') {
-        // Announcements are app-level notifications stored under 'anymex'
-        return await _fetchNotificationHistoryForClient(
-          clientType: 'anymex',
-          page: page,
-          limit: limit,
-          type: 'announcement',
-          unreadOnly: unreadOnly,
-        );
-      }
-
-      if (type != null) {
-        // Specific category (comment, mention, vote, report, moderation)
-        return await _fetchNotificationHistoryForClient(
-          clientType: _clientType,
-          page: page,
-          limit: limit,
-          type: type,
-          unreadOnly: unreadOnly,
-        );
-      }
-
-      // 'all' category: fetch both service notifications and anymex announcements
-      final results = await Future.wait([
-        _fetchNotificationHistoryForClient(
-          clientType: _clientType,
-          page: page,
-          limit: limit,
-          unreadOnly: unreadOnly,
-        ),
-        _fetchNotificationHistoryForClient(
-          clientType: 'anymex',
-          page: page,
-          limit: limit,
-          unreadOnly: unreadOnly,
-        ),
-      ]);
-
-      final clientResult = results[0];
-      final anymexResult = results[1];
-
-      final List<dynamic> combinedNotifs = [
-        ...clientResult['notifications'] as List? ?? [],
-        ...anymexResult['notifications'] as List? ?? [],
-      ];
-
-      // Deduplicate by ID
-      final seenIds = <dynamic>{};
-      final deduped = <dynamic>[];
-      for (final item in combinedNotifs) {
-        final id = item['id'];
-        if (id != null && seenIds.add(id)) {
-          deduped.add(item);
-        }
-      }
-
-      // Sort newest first
-      deduped.sort((a, b) {
-        final dateA = DateTime.tryParse(a['created_at']?.toString() ?? '') ??
-            DateTime(1970);
-        final dateB = DateTime.tryParse(b['created_at']?.toString() ?? '') ??
-            DateTime(1970);
-        return dateB.compareTo(dateA);
-      });
-
-      final totalUnread = (clientResult['unread_count'] as int? ?? 0) +
-          (anymexResult['unread_count'] as int? ?? 0);
-      final totalItems = (clientResult['total'] as int? ?? 0) +
-          (anymexResult['total'] as int? ?? 0);
-
-      return {
-        'notifications': deduped,
-        'total': totalItems,
-        'unread_count': totalUnread,
+      final query = <String, String>{
+        'page': page.toString(),
+        'limit': limit.toString(),
+        if (type != null && type.isNotEmpty)
+          'type': type == 'announcement' ? 'announcement_published' : type,
+        if (unreadOnly) 'unread': 'true',
       };
-    } catch (e) {
-      Logger.i('Error fetching notification history: $e');
-      return {'notifications': [], 'total': 0, 'unread_count': 0};
-    }
-  }
-
-  Future<Map<String, dynamic>> _fetchNotificationHistoryForClient({
-    required String clientType,
-    int page = 1,
-    int limit = 30,
-    String? type,
-    bool unreadOnly = false,
-  }) async {
-    try {
-      final body = <String, dynamic>{
-        'action': 'get_history',
-        'client_type': clientType,
-        'user_id': currentUserId,
-        'page': page,
-        'limit': limit,
-      };
-      if (type != null) body['type'] = type;
-      if (unreadOnly) body['unreadOnly'] = true;
-
-      final response = await http.post(
-        Uri.parse('$_baseUrl/notifications'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
+      final response = await _request(
+        'GET',
+        '/notifications',
+        query: query,
+        authRequired: true,
       );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
         return {
-          'notifications':
-              (data['notifications'] as List?)?.map((n) => n).toList() ?? [],
+          'notifications': data['notifications'] as List? ?? [],
           'total': data['total'] ?? 0,
           'unread_count': data['unread_count'] ?? 0,
         };
       }
       return {'notifications': [], 'total': 0, 'unread_count': 0};
     } catch (e) {
-      Logger.i('Error fetching notification history for $clientType: $e');
+      Logger.i('Error fetching notification history: $e');
       return {'notifications': [], 'total': 0, 'unread_count': 0};
     }
   }
@@ -1959,20 +2633,13 @@ class CommentumService extends GetxController {
   Future<bool> markNotificationRead(int notificationId,
       {String? clientType}) async {
     if (currentUserId == null) return false;
-
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/notifications'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'mark_read',
-          'client_type': clientType ?? _clientType,
-          'user_id': currentUserId,
-          'notification_id': notificationId,
-        }),
+      final response = await _request(
+        'POST',
+        '/notifications/$notificationId/read',
+        authRequired: true,
       );
-
-      return response.statusCode == 200;
+      return response != null && response.statusCode == 200;
     } catch (e) {
       Logger.i('Error marking notification as read: $e');
       return false;
@@ -1981,91 +2648,38 @@ class CommentumService extends GetxController {
 
   Future<bool> markAllNotificationsRead({String? type}) async {
     if (currentUserId == null) return false;
-
     try {
-      if (type == 'announcement') {
-        final response = await http.post(
-          Uri.parse('$_baseUrl/notifications'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'action': 'mark_all_read',
-            'client_type': 'anymex',
-            'user_id': currentUserId,
-            'type': 'announcement',
-          }),
-        );
-        return response.statusCode == 200;
-      }
-
-      if (type != null) {
-        final response = await http.post(
-          Uri.parse('$_baseUrl/notifications'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'action': 'mark_all_read',
-            'client_type': _clientType,
-            'user_id': currentUserId,
-            'type': type,
-          }),
-        );
-        return response.statusCode == 200;
-      }
-
-      final responses = await Future.wait([
-        http.post(
-          Uri.parse('$_baseUrl/notifications'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'action': 'mark_all_read',
-            'client_type': _clientType,
-            'user_id': currentUserId,
-          }),
-        ),
-        http.post(
-          Uri.parse('$_baseUrl/notifications'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'action': 'mark_all_read',
-            'client_type': 'anymex',
-            'user_id': currentUserId,
-          }),
-        ),
-      ]);
-
-      return responses.any((r) => r.statusCode == 200);
+      final mappedType =
+          type == 'announcement' ? 'announcement_published' : type;
+      final response = await _request(
+        'POST',
+        '/notifications/read-all',
+        query: (mappedType != null && mappedType.isNotEmpty)
+            ? {'type': mappedType}
+            : null,
+        authRequired: true,
+      );
+      return response != null && response.statusCode == 200;
     } catch (e) {
       Logger.i('Error marking all notifications as read: $e');
       return false;
     }
   }
 
-  /// Fetches the full announcement (title, markdown content, category,
-  /// author, dates) for the announcement bottom sheet.
   Future<Announcement?> fetchAnnouncement(String announcementId) async {
     try {
-      final params = <String, String>{};
-      if (currentUserId != null) {
-        params['user_id'] = currentUserId!;
-        params['app_id'] = 'anymex';
-      }
-      final query = params.isEmpty
-          ? ''
-          : '?${params.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&')}';
-
-      final response = await http.get(
-        Uri.parse('$_baseUrl/announcements/$announcementId$query'),
-        headers: {'Content-Type': 'application/json'},
+      final response = await _request(
+        'GET',
+        '/announcements/$announcementId',
+        optionalAuth: true,
       );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
         final announcement = data['announcement'] as Map<String, dynamic>?;
         if (announcement != null) {
           return Announcement.fromJson(announcement);
         }
       }
-      Logger.i(
-          'Failed to fetch announcement $announcementId: ${response.statusCode}');
       return null;
     } catch (e) {
       Logger.i('Error fetching announcement: $e');
@@ -2073,56 +2687,32 @@ class CommentumService extends GetxController {
     }
   }
 
-  /// Fire-and-forget read receipt for the announcement (dashboard read stats).
   Future<void> markAnnouncementRead(String announcementId, String appId) async {
     if (currentUserId == null) return;
     try {
-      await http.post(
-        Uri.parse('$_baseUrl/announcements/$announcementId/read'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'user_id': currentUserId,
-          'app_id': appId,
-        }),
+      await _request(
+        'POST',
+        '/announcements/$announcementId/read',
+        authRequired: true,
       );
     } catch (_) {}
   }
 
   Future<int> getUnreadNotificationCount() async {
     if (currentUserId == null) return 0;
-
     try {
-      final futures = await Future.wait([
-        http.post(
-          Uri.parse('$_baseUrl/notifications'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'action': 'get_unread_count',
-            'client_type': _clientType,
-            'user_id': currentUserId,
-          }),
-        ),
-        http.post(
-          Uri.parse('$_baseUrl/notifications'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'action': 'get_unread_count',
-            'client_type': 'anymex',
-            'user_id': currentUserId,
-          }),
-        ),
-      ]);
-
-      int total = 0;
-      for (final res in futures) {
-        if (res.statusCode == 200) {
-          final data = json.decode(res.body);
-          total += (data['unread_count'] as int? ?? 0);
-        }
+      final response = await _request(
+        'GET',
+        '/notifications/unread',
+        authRequired: true,
+      );
+      if (response != null && response.statusCode == 200) {
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final total = (data['unread_count'] as num?)?.toInt() ?? 0;
+        unreadNotificationCount.value = total;
+        return total;
       }
-
-      unreadNotificationCount.value = total;
-      return total;
+      return 0;
     } catch (e) {
       Logger.i('Error getting unread count: $e');
       return 0;
@@ -2134,7 +2724,26 @@ class CommentumService extends GetxController {
       unreadNotificationCount.value = 0;
       return;
     }
-    final count = await getUnreadNotificationCount();
-    unreadNotificationCount.value = count;
+    await getUnreadNotificationCount();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Comment Mapper (Commentum v3 -> AnymeX Comment)
+  // ---------------------------------------------------------------------------
+
+  Comment _mapCommentumToAnymeXComment(Map<String, dynamic> commentData) {
+    final mapped = Comment.fromMap(commentData);
+    // Remap nested replies cleanly if any
+    if (commentData['replies'] is List) {
+      mapped.replies = (commentData['replies'] as List)
+          .whereType<Map>()
+          .map((r) => _mapCommentumToAnymeXComment(Map<String, dynamic>.from(r)))
+          .toList();
+    }
+    if (mapped.tag == '0' &&
+        (mapped.labels == null || mapped.labels!.isEmpty)) {
+      mapped.tag = 'General';
+    }
+    return mapped;
   }
 }

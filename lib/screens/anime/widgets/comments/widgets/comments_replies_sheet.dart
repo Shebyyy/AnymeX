@@ -215,13 +215,19 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
         // Avatar -> navigates to profile
         GestureDetector(
           onTap: () {
-            final currentUserId =
-                Get.find<ServiceHandler>().profileData.value.id?.toString();
-            if (comment.userId == currentUserId) {
+            if (controller.canEditComment(comment)) {
               navigate(() => const ProfilePage());
             } else {
-              navigate(() =>
-                  UserProfilePage(userId: int.tryParse(comment.userId) ?? 0));
+              final alId = int.tryParse(comment.linkedAnilistId ?? '');
+              if (alId != null && alId > 0) {
+                navigate(() => UserProfilePage(userId: alId));
+              } else {
+                UserCommentsSheet.show(
+                  context,
+                  comment: comment,
+                  controller: controller,
+                );
+              }
             }
           },
           child: AnymeXDecoratedAvatar(
@@ -333,11 +339,12 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                 ],
               ),
 
-              // Comment Markdown Content with Expandable Read more / Show less & spoiler protection
+              // Comment Markdown Content with Expandable Read more / Show less, spoiler protection & Translate
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: ExpandableCommentText(
-                  text: comment.commentText,
+                child: CommentBodyWithTranslation(
+                  comment: comment,
+                  controller: controller,
                   colorScheme: colorScheme,
                   isSpoiler: isSpoiler,
                   fontSize: 13.5,
@@ -373,8 +380,29 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                       const SizedBox(width: 12),
                     ],
 
+                    // Translate quick action
+                    if (!comment.deleted) ...[
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          controller.translateComment(comment);
+                        },
+                        onLongPress: () {
+                          HapticFeedback.mediumImpact();
+                          showTranslateLanguagePicker(
+                              context, controller, comment);
+                        },
+                        child: Icon(
+                          Icons.translate_rounded,
+                          size: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+
                     // Edit Button (if own comment)
-                    if (comment.userId == currentUserId) ...[
+                    if (controller.canEditComment(comment)) ...[
                       Obx(() {
                         final isEditingThis =
                             controller.activeEditComment.value?.id ==

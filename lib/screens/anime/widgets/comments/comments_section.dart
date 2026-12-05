@@ -141,8 +141,7 @@ class _CommentSectionState extends State<CommentSection>
               rootComment: root,
               controller: controller,
               onShowContextMenu: (target) {
-                final isOwnComment =
-                    target.userId == controller.profile.id?.toString();
+                final isOwnComment = controller.canEditComment(target);
                 _showCommentContextMenu(context, target, controller,
                     isOwnComment, controller.canModerate());
               },
@@ -1164,8 +1163,7 @@ class _CommentSectionState extends State<CommentSection>
               rootComment: comment,
               controller: controller,
               onShowContextMenu: (target) {
-                final isOwnComment =
-                    target.userId == controller.profile.id?.toString();
+                final isOwnComment = controller.canEditComment(target);
                 _showCommentContextMenu(context, target, controller,
                     isOwnComment, controller.canModerate());
               },
@@ -1397,7 +1395,7 @@ class _CommentSectionState extends State<CommentSection>
     final colorScheme = theme.colorScheme;
     final isSpoiler = reply.tag.toLowerCase().contains('spoiler');
     final isLocked = reply.locked == true || effectiveLocked;
-    final isOwnComment = reply.userId == controller.profile.id?.toString();
+    final isOwnComment = controller.canEditComment(reply);
     final canModerate = controller.canModerate();
 
     return Row(
@@ -1405,13 +1403,15 @@ class _CommentSectionState extends State<CommentSection>
       children: [
         GestureDetector(
           onTap: () {
-            final currentUserId =
-                Get.find<ServiceHandler>().profileData.value.id;
-            if (reply.userId == currentUserId) {
+            if (isOwnComment) {
               navigate(() => const ProfilePage());
             } else {
-              navigate(() =>
-                  UserProfilePage(userId: int.tryParse(reply.userId) ?? 0));
+              final alId = int.tryParse(reply.linkedAnilistId ?? '');
+              if (alId != null && alId > 0) {
+                navigate(() => UserProfilePage(userId: alId));
+              } else {
+                _showUserProfileSheet(context, reply);
+              }
             }
           },
           child: _buildCommentAvatar(context, reply, size: 28),
@@ -1507,12 +1507,16 @@ class _CommentSectionState extends State<CommentSection>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildSpoilerText(
-                      text: reply.commentText,
+                    CommentBodyWithTranslation(
+                      comment: reply,
+                      controller: controller,
                       isSpoiler: isSpoiler,
-                      theme: theme,
                       colorScheme: colorScheme,
                       fontSize: 13,
+                      baseStyle: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 13,
+                        color: colorScheme.onSurface,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Row(
@@ -1543,6 +1547,29 @@ class _CommentSectionState extends State<CommentSection>
                           const SizedBox(width: 10),
                         ],
                         const Spacer(),
+                        if (!reply.deleted) ...[
+                          GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              controller.translateComment(reply);
+                            },
+                            onLongPress: () {
+                              HapticFeedback.mediumImpact();
+                              showTranslateLanguagePicker(
+                                  context, controller, reply);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 2, vertical: 2),
+                              child: Icon(
+                                Icons.translate_rounded,
+                                size: 13,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         _buildCompactVoteButton(
                           context: context,
                           icon: Icons.arrow_upward_rounded,
@@ -1752,7 +1779,7 @@ class _CommentSectionState extends State<CommentSection>
     final colorScheme = theme.colorScheme;
 
     final isSpoiler = comment.tag.toLowerCase().contains('spoiler');
-    final isOwnComment = comment.userId == controller.profile.id?.toString();
+    final isOwnComment = controller.canEditComment(comment);
     final canModerate = controller.canModerate();
     final isLocked = comment.locked == true || effectiveLocked;
 
@@ -1841,12 +1868,16 @@ class _CommentSectionState extends State<CommentSection>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildSpoilerText(
-                      text: comment.commentText,
+                    CommentBodyWithTranslation(
+                      comment: comment,
+                      controller: controller,
                       isSpoiler: isSpoiler,
-                      theme: theme,
                       colorScheme: colorScheme,
                       fontSize: 14,
+                      baseStyle: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 14,
+                        color: colorScheme.onSurface,
+                      ),
                     ),
                     if (effectiveLocked)
                       Padding(
@@ -1921,6 +1952,29 @@ class _CommentSectionState extends State<CommentSection>
                             );
                           }),
                           const SizedBox(width: 12),
+                        ],
+                        if (!comment.deleted) ...[
+                          GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              controller.translateComment(comment);
+                            },
+                            onLongPress: () {
+                              HapticFeedback.mediumImpact();
+                              showTranslateLanguagePicker(
+                                  context, controller, comment);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 2, vertical: 2),
+                              child: Icon(
+                                Icons.translate_rounded,
+                                size: 14,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
                         ],
                         _buildCompactVoteButton(
                           context: context,
@@ -2139,6 +2193,25 @@ class _CommentSectionState extends State<CommentSection>
                         snackBar(context.l10n.commentCopiedToClipboard);
                       },
                     ),
+                    if (!comment.deleted) ...[
+                      _buildTextMenuOption(
+                        context: context,
+                        label: 'Translate',
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          controller.translateComment(comment);
+                        },
+                      ),
+                      _buildTextMenuOption(
+                        context: context,
+                        label: 'Translate to...',
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          showTranslateLanguagePicker(
+                              context, controller, comment);
+                        },
+                      ),
+                    ],
                     if (isOwnComment) ...[
                       _buildTextMenuOption(
                         context: context,
@@ -3793,25 +3866,6 @@ class _CommentSectionState extends State<CommentSection>
       ),
     );
   }
-}
-
-Widget _buildSpoilerText({
-  required String text,
-  required bool isSpoiler,
-  required ThemeData theme,
-  required ColorScheme colorScheme,
-  double fontSize = 15,
-}) {
-  return ExpandableCommentText(
-    text: text,
-    isSpoiler: isSpoiler,
-    colorScheme: colorScheme,
-    fontSize: fontSize,
-    baseStyle: theme.textTheme.bodyMedium?.copyWith(
-      fontSize: fontSize,
-      color: colorScheme.onSurface,
-    ),
-  );
 }
 
 Widget _buildUserProfileSheet(

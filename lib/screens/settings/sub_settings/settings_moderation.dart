@@ -212,12 +212,13 @@ class _UserSearchSheet extends StatefulWidget {
 
 class _UserSearchSheetState extends State<_UserSearchSheet> {
   int _searchMode = 0; // 0 = by ID, 1 = by username
-  String _selectedClientType = 'anilist';
+  String _selectedClientType = '';
   bool _isSearching = false;
   List<Map<String, dynamic>> _searchResults = [];
   Timer? _debounce;
 
   final _clientTypes = [
+    ('', 'Commentum ID'),
     ('anilist', 'AniList'),
     ('mal', 'MAL'),
     ('simkl', 'Simkl'),
@@ -664,7 +665,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                               MaterialPageRoute(
                                 builder: (context) => UserManagementPage(
                                   targetUserId: userId,
-                                  targetClientType: clientType,
+                                  targetClientType: null,
                                 ),
                               ),
                             );
@@ -891,7 +892,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                       MaterialPageRoute(
                         builder: (_) => UserManagementPage(
                           targetUserId: authorId,
-                          targetClientType: authorClientType,
+                          targetClientType: null,
                         ),
                       ),
                     );
@@ -1068,7 +1069,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                                 MaterialPageRoute(
                                   builder: (_) => UserManagementPage(
                                     targetUserId: authorId,
-                                    targetClientType: authorClientType,
+                                    targetClientType: null,
                                   ),
                                 ),
                               );
@@ -1650,7 +1651,7 @@ class _UserListPageState extends State<UserListPage> {
             MaterialPageRoute(
               builder: (_) => UserManagementPage(
                   targetUserId: userId,
-                  targetClientType: clientType.isNotEmpty ? clientType : null),
+                  targetClientType: null),
             ),
           );
         },

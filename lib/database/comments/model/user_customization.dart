@@ -1,10 +1,3 @@
-import 'dart:convert';
-import 'dart:developer';
-import 'package:anymex/services/commentum_service.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:get/get.dart';
-import 'package:http/http.dart' as http;
-
 class CustomizationItem {
   final String id;
   final String type; // 'decoration', 'nameplate', 'banner', 'effect'
@@ -20,6 +13,9 @@ class CustomizationItem {
   final String? thumbnailUrl;
   final List<dynamic>? effects;
   final Map<String, dynamic> metadata;
+  final bool unlocked;
+  final bool watchlisted;
+  final bool equipped;
 
   const CustomizationItem({
     required this.id,
@@ -36,7 +32,13 @@ class CustomizationItem {
     this.thumbnailUrl,
     this.effects,
     this.metadata = const {},
+    this.unlocked = false,
+    this.watchlisted = false,
+    this.equipped = false,
   });
+
+  static bool _parseBool(dynamic v) =>
+      v == true || v == 1 || v?.toString().toLowerCase() == 'true';
 
   factory CustomizationItem.fromJson(Map<String, dynamic> json) {
     final meta = json['metadata'] is Map
@@ -63,6 +65,9 @@ class CustomizationItem {
           ? json['effects']
           : (meta['effects'] is List ? meta['effects'] : null),
       metadata: meta,
+      unlocked: _parseBool(json['unlocked']),
+      watchlisted: _parseBool(json['watchlisted']),
+      equipped: _parseBool(json['equipped']),
     );
   }
 }
@@ -132,151 +137,5 @@ class AnimeBannerItem {
           ? json['points_required']
           : int.tryParse(json['points_required']?.toString() ?? '0') ?? 0,
     );
-  }
-}
-
-class CustomizationRepository {
-  static List<AvatarDecorationItem>? _cachedDecorations;
-  static List<CustomizationItem>? _cachedNameplates;
-  static List<CustomizationItem>? _cachedEffects;
-  static List<AnimeBannerItem>? _cachedBanners;
-  static Map<String, List<AnimeBannerItem>>? _categorizedBanners;
-
-  static String get _apiBaseUrl {
-    if (Get.isRegistered<CommentumService>()) {
-      return Get.find<CommentumService>().baseUrl;
-    }
-    final env = (dotenv.env['COMMENTS_BASE_URL'] ?? '').trim();
-    if (env.isNotEmpty) {
-      return env.endsWith('/') ? env.substring(0, env.length - 1) : env;
-    }
-    throw StateError('COMMENTS_BASE_URL is missing in .env');
-  }
-
-  static Future<List<AvatarDecorationItem>> loadDecorations(
-      {bool forceRefresh = false}) async {
-    if (!forceRefresh &&
-        _cachedDecorations != null &&
-        _cachedDecorations!.isNotEmpty) {
-      return _cachedDecorations!;
-    }
-
-    try {
-      final res = await http
-          .get(Uri.parse(
-              '$_apiBaseUrl/customizations?type=decoration&limit=1000'))
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        final list = json.decode(res.body) as List;
-        _cachedDecorations = list
-            .map((item) =>
-                AvatarDecorationItem.fromJson(Map<String, dynamic>.from(item)))
-            .toList();
-        return _cachedDecorations!;
-      }
-    } catch (e) {
-      log('Error loading decorations from API: $e');
-    }
-    return _cachedDecorations ?? [];
-  }
-
-  static Future<List<CustomizationItem>> loadNameplates(
-      {bool forceRefresh = false}) async {
-    if (!forceRefresh &&
-        _cachedNameplates != null &&
-        _cachedNameplates!.isNotEmpty) {
-      return _cachedNameplates!;
-    }
-
-    try {
-      final res = await http
-          .get(
-              Uri.parse('$_apiBaseUrl/customizations?type=nameplate&limit=1000'))
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        final list = json.decode(res.body) as List;
-        _cachedNameplates = list
-            .map((item) =>
-                CustomizationItem.fromJson(Map<String, dynamic>.from(item)))
-            .toList();
-        return _cachedNameplates!;
-      }
-    } catch (e) {
-      log('Error loading nameplates from API: $e');
-    }
-    return _cachedNameplates ?? [];
-  }
-
-  static Future<List<CustomizationItem>> loadEffects(
-      {bool forceRefresh = false}) async {
-    if (!forceRefresh && _cachedEffects != null && _cachedEffects!.isNotEmpty) {
-      return _cachedEffects!;
-    }
-
-    try {
-      final res = await http
-          .get(Uri.parse('$_apiBaseUrl/customizations?type=effect&limit=1000'))
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        final list = json.decode(res.body) as List;
-        _cachedEffects = list
-            .map((item) =>
-                CustomizationItem.fromJson(Map<String, dynamic>.from(item)))
-            .toList();
-        return _cachedEffects!;
-      }
-    } catch (e) {
-      log('Error loading profile effects from API: $e');
-    }
-    return _cachedEffects ?? [];
-  }
-
-  static Future<List<AnimeBannerItem>> loadBanners(
-      {bool forceRefresh = false}) async {
-    if (!forceRefresh && _cachedBanners != null && _cachedBanners!.isNotEmpty) {
-      return _cachedBanners!;
-    }
-
-    try {
-      final res = await http
-          .get(Uri.parse('$_apiBaseUrl/customizations?type=banner&limit=2000'))
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        final list = json.decode(res.body) as List;
-        final banners = <AnimeBannerItem>[];
-        final map = <String, List<AnimeBannerItem>>{};
-
-        for (final item in list) {
-          if (item is Map) {
-            final banner =
-                AnimeBannerItem.fromJson(Map<String, dynamic>.from(item));
-            if (banner.title.toLowerCase().contains('featured block') ||
-                banner.banner.contains('featured_block_url')) {
-              continue;
-            }
-            banners.add(banner);
-            map.putIfAbsent(banner.series, () => []).add(banner);
-          }
-        }
-
-        _cachedBanners = banners;
-        _categorizedBanners = map;
-        return _cachedBanners!;
-      }
-    } catch (e) {
-      log('Error loading banners from API: $e');
-    }
-    return _cachedBanners ?? [];
-  }
-
-  static Future<Map<String, List<AnimeBannerItem>>> loadCategorizedBanners(
-      {bool forceRefresh = false}) async {
-    if (!forceRefresh &&
-        _categorizedBanners != null &&
-        _categorizedBanners!.isNotEmpty) {
-      return _categorizedBanners!;
-    }
-    await loadBanners(forceRefresh: forceRefresh);
-    return _categorizedBanners ?? {};
   }
 }

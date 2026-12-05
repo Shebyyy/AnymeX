@@ -11,6 +11,7 @@ import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
+import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
 import 'package:anymex/screens/community/community_recommendations_page.dart';
 import 'package:anymex/controllers/services/community_service.dart';
@@ -590,6 +591,9 @@ class MalService extends GetxController implements BaseService, OnlineService {
         token: tokenn);
     profileData.value = Profile.fromMAL(data);
     isLoggedIn.value = true;
+    if (Get.isRegistered<CommentumService>()) {
+      Get.find<CommentumService>().login(forceRefresh: true);
+    }
     Future.wait([fetchUserAnimeList(), fetchUserMangaList()]);
   }
 
@@ -1096,6 +1100,9 @@ class MalService extends GetxController implements BaseService, OnlineService {
     // mangaList.value = [];
     continueWatching.value = [];
     continueReading.value = [];
+    if (Get.isRegistered<CommentumService>()) {
+      Get.find<CommentumService>().onTrackerLogout();
+    }
   }
 
   @override

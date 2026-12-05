@@ -41,23 +41,30 @@ class Announcement {
       return DateTime.tryParse(value.toString());
     }
 
+    bool parseFlag(dynamic v) => v == true || v == 1;
     return Announcement(
       id: json['id'] as int? ?? int.tryParse(json['id']?.toString() ?? '') ?? 0,
-      appId: json['app_id'] as String? ?? '',
-      title: json['title'] as String? ?? '',
-      shortDescription: json['short_description'] as String? ?? '',
-      fullContent: json['full_content'] as String? ?? '',
-      category: json['category'] as String? ?? 'general',
-      priority: json['priority'] as int? ?? 0,
-      pinned: json['pinned'] as bool? ?? false,
-      featured: json['featured'] as bool? ?? false,
-      authorName: json['author_name'] as String?,
-      status: json['status'] as String? ?? 'published',
+      appId: json['app_id']?.toString() ??
+          json['client_id']?.toString() ??
+          'anymex',
+      title: json['title']?.toString() ?? '',
+      shortDescription: json['short_description']?.toString() ?? '',
+      fullContent: json['full_content']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'general',
+      priority: json['priority'] is int
+          ? json['priority'] as int
+          : int.tryParse(json['priority']?.toString() ?? '0') ?? 0,
+      pinned: parseFlag(json['pinned']),
+      featured: parseFlag(json['featured']),
+      authorName: json['author_name']?.toString(),
+      status: json['status']?.toString() ?? 'published',
       publishedAt: tryDate(json['published_at']) ?? tryDate(json['created_at']),
       expiresAt: tryDate(json['expires_at']),
-      viewCount: json['view_count'] as int? ?? 0,
+      viewCount: json['view_count'] is int
+          ? json['view_count'] as int
+          : int.tryParse(json['view_count']?.toString() ?? '0') ?? 0,
       createdAt: tryDate(json['created_at']),
-      isRead: json['is_read'] as bool? ?? false,
+      isRead: parseFlag(json['is_read']),
     );
   }
 }

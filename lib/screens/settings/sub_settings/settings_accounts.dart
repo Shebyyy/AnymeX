@@ -1,18 +1,24 @@
+import 'package:anymex/controllers/discord/discord_login.dart';
+import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Service/online_service.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_anilist_api.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_discord.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/helper/scroll_wrapper.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -34,17 +40,27 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
     _autoSyncLinkedAccounts();
   }
 
-  Future<void> _autoSyncLinkedAccounts() async {
+  Future<void> _autoSyncLinkedAccounts({bool showFeedback = false}) async {
     if (!Get.isRegistered<CommentumService>()) return;
     final commentum = Get.find<CommentumService>();
-    if (commentum.currentUserId == null) return;
+
+    final loggedIn = await commentum.login(forceRefresh: showFeedback);
+    if (!loggedIn) {
+      if (showFeedback) {
+        snackBar('Sign in to AniList, MyAnimeList, or SIMKL first');
+      }
+      return;
+    }
 
     final malToken = AuthKeys.malAuthToken.get<String?>();
     final simklToken = AuthKeys.simklAuthToken.get<String?>();
     final anilistToken = AuthKeys.authToken.get<String?>();
 
     final primary =
-        Get.find<ServiceHandler>().serviceType.value.name.toLowerCase();
+        (commentum.currentUserPrimaryTracker.value.isNotEmpty
+                ? commentum.currentUserPrimaryTracker.value
+                : Get.find<ServiceHandler>().serviceType.value.name)
+            .toLowerCase();
 
     if (primary != 'mal' && malToken != null && malToken.isNotEmpty) {
       try {
@@ -74,6 +90,55 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
         );
       } catch (_) {}
     }
+
+    await commentum.syncDiscordFromAnymeX();
+    await commentum.fetchMe();
+    if (showFeedback) {
+      snackBar('Commentum linked accounts synced');
+    }
+  }
+
+  Future<void> _connectDiscordWithExistingFlow(
+    BuildContext context,
+    CommentumService commentum,
+  ) async {
+    if (commentum.currentUserId == null) {
+      snackBar('Sign in to AniList, MyAnimeList, or SIMKL first');
+      return;
+    }
+    final rpc = Get.isRegistered<DiscordRPCController>()
+        ? DiscordRPCController.instance
+        : null;
+    if (rpc?.profile.value != null) {
+      final ok = await commentum.syncDiscordFromAnymeX(force: true);
+      snackBar(ok
+          ? 'Linked Discord as ${rpc!.profile.value!.displayName}'
+          : 'Failed to link Discord');
+      return;
+    }
+    await context.showDiscordLogin((token) async {
+      if (rpc != null) {
+        await rpc.onLoginSuccess(token);
+      }
+      final ok = await commentum.syncDiscordFromAnymeX(force: true);
+      if (ok && rpc?.profile.value != null) {
+        snackBar('Linked Discord as ${rpc!.profile.value!.displayName}');
+      }
+    });
+  }
+
+  void _showUnlinkDiscordDialog(
+      BuildContext context, CommentumService commentum) {
+    AnymeXDialog(
+      title: 'Unlink Discord',
+      message: 'Remove Discord link from your Commentum identity?',
+      confirmText: 'Unlink',
+      cancelText: context.l10n.cancel,
+      onConfirm: () async {
+        final ok = await commentum.unlinkDiscord();
+        snackBar(ok ? 'Discord unlinked' : 'Failed to unlink Discord');
+      },
+    ).show(context);
   }
 
   void _showLogoutDialog(
@@ -254,6 +319,115 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
                   .toList(),
             ),
             const SizedBox(height: 16),
+            if (Get.isRegistered<CommentumService>())
+              Obx(() {
+                final commentum = Get.find<CommentumService>();
+                final rpc = Get.isRegistered<DiscordRPCController>()
+                    ? DiscordRPCController.instance
+                    : null;
+                final rpcProfile = rpc?.profile.value;
+                final linked = commentum.currentUserLinkedAccounts.value;
+                final discord = commentum.currentUserDiscord.value;
+                final primaryTracker =
+                    commentum.currentUserPrimaryTracker.value;
+                final uid = commentum.currentUserId;
+                final discordName = discord?['username']?.toString() ??
+                    rpcProfile?.displayName;
+                final discordAvatar = discord?['avatar_url']?.toString() ??
+                    rpcProfile?.avatarUrl;
+
+                return Column(
+                  children: [
+                    AnymeXSectionBuilder(
+                      title: 'Commentum Unified Identity',
+                      children: [
+                        AnymeXTile(
+                          icon: Icons.hub_outlined,
+                          title: uid != null
+                              ? 'Unified ID #$uid'
+                              : 'Commentum Session',
+                          subtitle: primaryTracker.isNotEmpty
+                              ? 'Primary: ${primaryTracker.toUpperCase()} · Tap to sync connected trackers'
+                              : 'Tap to sync logged-in AniList, MAL & SIMKL accounts',
+                          onTap: () =>
+                              _autoSyncLinkedAccounts(showFeedback: true),
+                          trailing: linked.isNotEmpty
+                              ? LinkedAccountsBadges(
+                                  linkedAccounts: linked,
+                                  fontSize: 10,
+                                )
+                              : null,
+                        ),
+                        AnymeXTile(
+                          leading: (discordAvatar != null &&
+                                  discordAvatar.isNotEmpty)
+                              ? CircleAvatar(
+                                  radius: 17,
+                                  backgroundColor: context.colors
+                                      .surfaceContainerHighest,
+                                  backgroundImage: CachedNetworkImageProvider(
+                                    discordAvatar,
+                                    cacheManager: AnymeXCacheManager.instance,
+                                  ),
+                                )
+                              : const Icon(Icons.discord, size: 22),
+                          title: 'Discord',
+                          subtitle: discord != null
+                              ? context.l10n.connectedAs(
+                                  discordName ?? 'Linked')
+                              : (rpcProfile != null
+                                  ? '${rpcProfile.displayName} signed in · Tap to link'
+                                  : 'Sign in with AnymeX Discord to link'),
+                          showChevron: false,
+                          onTap: discord != null
+                              ? () => navigate(() => const SettingsDiscord())
+                              : () => _connectDiscordWithExistingFlow(
+                                  context, commentum),
+                          trailing: discord != null
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(
+                                          Icons.settings_outlined,
+                                          size: 20),
+                                      tooltip: context.l10n.discordRpc,
+                                      onPressed: () => navigate(
+                                          () => const SettingsDiscord()),
+                                    ),
+                                    IconButton(
+                                      icon: Icon(Icons.link_off_rounded,
+                                          size: 20,
+                                          color: context.colors.error),
+                                      tooltip: 'Unlink Discord',
+                                      onPressed: () =>
+                                          _showUnlinkDiscordDialog(
+                                              context, commentum),
+                                    ),
+                                  ],
+                                )
+                              : AnymeXContainer(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 6),
+                                  color: context.colors.primary
+                                      .opaque(0.12, iReallyMeanIt: true),
+                                  radius: 10,
+                                  child: AnymeXText(
+                                    rpcProfile != null
+                                        ? 'Link'
+                                        : context.l10n.connect,
+                                    variant: TextVariant.bold,
+                                    size: 12,
+                                    color: context.colors.primary,
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                );
+              }),
             AnymeXSectionBuilder(
               title: context.l10n.trackingBehavior,
               children: [

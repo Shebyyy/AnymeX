@@ -81,7 +81,8 @@ class SocialSection extends StatelessWidget {
                   ),
                   child: CommentumAvatar(
                     userId: user.userId?.toString(),
-                    avatarUrl: (user.userAvatar != null &&
+                    clientType: 'anilist',
+            avatarUrl: (user.userAvatar != null &&
                             user.userAvatar!.isNotEmpty)
                         ? user.userAvatar
                         : 'https://s4.anilist.co/file/anilistcdn/user/avatar/large/default.png',

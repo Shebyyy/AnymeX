@@ -2,6 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 import 'package:anymex/screens/profile/widgets/decoration_closet_sheet.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_accounts.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_moderation.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
@@ -105,6 +106,13 @@ class _SettingsCommentsState extends State<SettingsComments> {
                     subtitle:
                         context.l10n.viewUserRankingsTopContributorsReputation,
                     onTap: () => LeaderboardSheet.show(context),
+                  ),
+                  AnymeXTile(
+                    icon: Icons.hub_outlined,
+                    title: 'Linked Trackers & Discord',
+                    subtitle:
+                        'Unify AniList, MyAnimeList, SIMKL & Discord on one Commentum ID',
+                    onTap: () => navigate(() => const SettingsAccounts()),
                   ),
                 ],
               ),

@@ -80,10 +80,13 @@ class SocialTabState extends State<SocialTab> {
         widget.onCountsFetched?.call(followingTotal, followersTotal);
         // One batched lookup so every row's frame resolves from cache.
         if (Get.isRegistered<CommentumService>()) {
-          Get.find<CommentumService>().prefetchCustomizations([
-            for (final u in followingUsers) u.id.toString(),
-            for (final u in followerUsers) u.id.toString(),
-          ]);
+          Get.find<CommentumService>().prefetchCustomizations(
+            [
+              for (final u in followingUsers) u.id.toString(),
+              for (final u in followerUsers) u.id.toString(),
+            ],
+            targetClientType: 'anilist',
+          );
         }
       }
     } catch (e) {
@@ -120,8 +123,10 @@ class SocialTabState extends State<SocialTab> {
           _socialLoadingMore = false;
         });
         if (Get.isRegistered<CommentumService>()) {
-          Get.find<CommentumService>()
-              .prefetchCustomizations([for (final u in users) u.id.toString()]);
+          Get.find<CommentumService>().prefetchCustomizations(
+            [for (final u in users) u.id.toString()],
+            targetClientType: 'anilist',
+          );
         }
       } else {
         final nextPage = _followersPage + 1;
@@ -140,8 +145,10 @@ class SocialTabState extends State<SocialTab> {
           _socialLoadingMore = false;
         });
         if (Get.isRegistered<CommentumService>()) {
-          Get.find<CommentumService>()
-              .prefetchCustomizations([for (final u in users) u.id.toString()]);
+          Get.find<CommentumService>().prefetchCustomizations(
+            [for (final u in users) u.id.toString()],
+            targetClientType: 'anilist',
+          );
         }
       }
     } catch (_) {
@@ -337,6 +344,7 @@ class SocialTabState extends State<SocialTab> {
                                 children: [
                                   CommentumAvatar(
                                     userId: user.id.toString(),
+                                    clientType: 'anilist',
                                     avatarUrl: user.avatarUrl,
                                     size: 56,
                                     decorationScale: 1.25,
@@ -414,6 +422,7 @@ class SocialTabState extends State<SocialTab> {
                           children: [
                             CommentumAvatar(
                               userId: user.id.toString(),
+                              clientType: 'anilist',
                               avatarUrl: user.avatarUrl,
                               size: avatarRadius * 2,
                               decorationScale: 1.25,

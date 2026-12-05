@@ -39,8 +39,10 @@ class UserPoints {
     final breakdownData = m['breakdown'] as Map? ?? {};
     final statsData = m['stats'] as Map? ?? {};
     final role = m['role']?.toString();
-    final isInfinite =
-        m['is_infinite'] == true || role == 'owner' || role == 'app_owner';
+    final isInfinite = m['is_infinite'] == true ||
+        m['is_infinite'] == 1 ||
+        role == 'owner' ||
+        role == 'app_owner';
     final tier = isInfinite ? 'Elite' : (m['tier']?.toString() ?? 'Newcomer');
 
     return UserPoints(
@@ -115,8 +117,8 @@ class PointsBreakdown {
       deletedPoints:
           UserPoints._parseInt(m['mod_deletions'] ?? m['penalty_mod_deletes']),
       bannedPoints: UserPoints._parseInt(m['banned'] ?? m['penalty_ban']),
-      streakBonus:
-          UserPoints._parseInt(m['streak_bonus'] ?? m['from_streak_bonus']),
+      streakBonus: UserPoints._parseInt(
+          m['streak_bonus'] ?? m['from_streak_bonus'] ?? m['from_streak']),
       roleBonus: UserPoints._parseInt(m['role_bonus'] ?? m['from_role_bonus']),
     );
   }

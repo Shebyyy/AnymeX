@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:anymex/controllers/cacher/cold_cache.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
 import 'package:anymex/screens/community/community_recommendations_page.dart';
@@ -1083,6 +1084,9 @@ class SimklService extends GetxController
                       stats['tv']?['completed']?['count']?.toString())));
       fetchUserMovieList();
       fetchUserSeriesList();
+      if (Get.isRegistered<CommentumService>()) {
+        Get.find<CommentumService>().login(forceRefresh: true);
+      }
     } else {
       snackBar(Get.context!.l10n.userInfoFetchingFailed);
     }
@@ -1136,6 +1140,9 @@ class SimklService extends GetxController
     AuthKeys.simklAuthToken.delete();
     isLoggedIn.value = false;
     profileData.value = Profile();
+    if (Get.isRegistered<CommentumService>()) {
+      Get.find<CommentumService>().onTrackerLogout();
+    }
   }
 
   @override

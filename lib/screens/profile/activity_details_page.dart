@@ -67,7 +67,9 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
       });
       if (Get.isRegistered<CommentumService>()) {
         Get.find<CommentumService>().prefetchCustomizations(
-            [for (final r in fetched) r.authorId?.toString()]);
+          [for (final r in fetched) r.authorId?.toString()],
+          targetClientType: 'anilist',
+        );
       }
     }
   }
@@ -363,6 +365,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
             },
             child: CommentumAvatar(
               userId: reply.authorId?.toString(),
+              clientType: 'anilist',
               avatarUrl: reply.authorAvatarUrl,
               size: 32,
             ),
@@ -659,6 +662,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                     children: [
                       CommentumAvatar(
                         userId: liker.id.toString(),
+                        clientType: 'anilist',
                         avatarUrl: liker.avatarUrl,
                         size: 40,
                       ),

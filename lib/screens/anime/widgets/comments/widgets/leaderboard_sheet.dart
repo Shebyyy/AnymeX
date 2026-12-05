@@ -15,6 +15,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class LeaderboardSheet extends StatefulWidget {
   const LeaderboardSheet({super.key});
@@ -67,16 +68,42 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
     }
   }
 
-  void _onUserTapped(LeaderboardEntry entry) {
-    Navigator.pop(context);
-    final currentUserId = Get.find<ServiceHandler>().profileData.value.id;
-    if (entry.userId == currentUserId) {
+  Future<void> _onUserTapped(LeaderboardEntry entry) async {
+    final isMe = _commentumService.isCurrentUser(entry.userId);
+    if (isMe) {
+      Navigator.pop(context);
       navigate(() => const ProfilePage());
-    } else {
-      final parsedId = int.tryParse(entry.userId);
-      if (parsedId != null && parsedId > 0) {
+      return;
+    }
+    final info = await _commentumService.fetchUserProfile(entry.userId);
+    final linked = info?['linked_accounts'] is Map
+        ? Map<String, dynamic>.from(info!['linked_accounts'])
+        : <String, dynamic>{};
+    final linkedAl = linked['anilist']?['tracker_user_id']?.toString();
+    final parsedId = int.tryParse(linkedAl ?? '');
+    if (parsedId != null && parsedId > 0) {
+      if (mounted) {
+        Navigator.pop(context);
         navigate(() => UserProfilePage(userId: parsedId));
       }
+      return;
+    }
+    final malUser = linked['mal']?['username']?.toString();
+    final simklUser = linked['simkl']?['username']?.toString();
+    final url = (malUser != null && malUser.isNotEmpty)
+        ? 'https://myanimelist.net/profile/$malUser'
+        : ((simklUser != null && simklUser.isNotEmpty)
+            ? 'https://simkl.com/$simklUser'
+            : null);
+    if (url != null) {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      }
+    }
+    if (mounted) {
+      snackBar('No external tracker profile linked for ${entry.username}');
     }
   }
 

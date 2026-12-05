@@ -19,6 +19,7 @@ import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Modern, premium server-data profile card shown when tapping a username/avatar in comments.
 ///
@@ -81,9 +82,14 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final currentUserId =
-        Get.find<ServiceHandler>().profileData.value.id?.toString();
-    final isSelf = widget.comment.userId == currentUserId;
+    final commentum =
+        Get.isRegistered<CommentumService>() ? Get.find<CommentumService>() : null;
+    final isSelf = commentum != null
+        ? commentum.isCurrentUser(
+            widget.comment.userId,
+            linkedAccounts: widget.comment.linkedAccounts,
+          )
+        : false;
     final canViewPrivate = isSelf || widget.controller.canModerate();
 
     return AnymeXContainer(
@@ -222,37 +228,83 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
 
                       const SizedBox(height: 8),
 
-                      // Full Profile Button
-                      AnymeXButton(
-                        width: double.infinity,
-                        height: 48,
-                        borderRadius: BorderRadius.circular(14),
-                        backgroundColor: colorScheme.primary,
-                        onTap: () {
-                          Navigator.pop(context);
-                          final parsedId = int.tryParse(widget.comment.userId);
-                          if (isSelf) {
-                            navigate(() => const ProfilePage());
-                          } else if (parsedId != null && parsedId > 0) {
-                            navigate(
-                                () => UserProfilePage(userId: parsedId));
-                          }
-                        },
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.person_outline_rounded,
-                                size: 18, color: colorScheme.onPrimary),
-                            const SizedBox(width: 8),
-                            AnymeXText(
-                              context.l10n.viewFullProfile,
-                              variant: TextVariant.bold,
-                              size: 14,
-                              color: colorScheme.onPrimary,
-                            ),
-                          ],
-                        ),
-                      ),
+                      // Full Profile / Tracker Profile Button (AniList / MAL / SIMKL)
+                      Builder(builder: (_) {
+                        final linked = profile?['linked_accounts'] is Map
+                            ? Map<String, dynamic>.from(
+                                profile!['linked_accounts'])
+                            : (widget.comment.linkedAccounts ??
+                                <String, dynamic>{});
+                        final alId = int.tryParse(
+                          linked['anilist']?['tracker_user_id']?.toString() ??
+                              widget.comment.linkedAnilistId ??
+                              '',
+                        );
+                        final malUser =
+                            linked['mal']?['username']?.toString() ??
+                                widget.comment.linkedMalUsername;
+                        final simklUser =
+                            linked['simkl']?['username']?.toString() ??
+                                widget.comment.linkedSimklUsername;
+
+                        String? buttonLabel;
+                        String? externalUrl;
+                        if (isSelf) {
+                          buttonLabel = context.l10n.viewFullProfile;
+                        } else if (alId != null && alId > 0) {
+                          buttonLabel = context.l10n.viewFullProfile;
+                        } else if (malUser != null && malUser.isNotEmpty) {
+                          buttonLabel = 'Open MAL Profile ($malUser)';
+                          externalUrl = 'https://myanimelist.net/profile/$malUser';
+                        } else if (simklUser != null && simklUser.isNotEmpty) {
+                          buttonLabel = 'Open SIMKL Profile ($simklUser)';
+                          externalUrl = 'https://simkl.com/$simklUser';
+                        }
+
+                        if (buttonLabel == null) {
+                          return const SizedBox.shrink();
+                        }
+
+                        return AnymeXButton(
+                          width: double.infinity,
+                          height: 48,
+                          borderRadius: BorderRadius.circular(14),
+                          backgroundColor: colorScheme.primary,
+                          onTap: () async {
+                            Navigator.pop(context);
+                            if (isSelf) {
+                              navigate(() => const ProfilePage());
+                            } else if (alId != null && alId > 0) {
+                              navigate(
+                                  () => UserProfilePage(userId: alId));
+                            } else if (externalUrl != null) {
+                              final uri = Uri.parse(externalUrl);
+                              if (await canLaunchUrl(uri)) {
+                                await launchUrl(uri,
+                                    mode: LaunchMode.externalApplication);
+                              }
+                            }
+                          },
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                  externalUrl != null
+                                      ? Icons.open_in_new_rounded
+                                      : Icons.person_outline_rounded,
+                                  size: 18,
+                                  color: colorScheme.onPrimary),
+                              const SizedBox(width: 8),
+                              AnymeXText(
+                                buttonLabel,
+                                variant: TextVariant.bold,
+                                size: 14,
+                                color: colorScheme.onPrimary,
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
                     ],
                   ),
                 ),
