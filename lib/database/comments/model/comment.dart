@@ -231,18 +231,20 @@ class Comment {
       mediaIds: mediaIdsMap,
       labels: labelsList,
       linkedAccounts: linked,
-      badges: (rawBadges != null && (rawBadges as List).isNotEmpty)
+      badges: (rawBadges is List && rawBadges.whereType<Map>().isNotEmpty)
           ? rawBadges
-              .map((b) => DiscordBadge.fromMap(b as Map))
+              .whereType<Map>()
+              .map((b) => DiscordBadge.fromMap(b))
               .toList()
           : (resolvedRole != null &&
                   resolvedRole != 'user' &&
                   DiscordBadge.getRoleBadge(resolvedRole) != null
               ? [DiscordBadge.getRoleBadge(resolvedRole)!]
               : null),
-      replies: m['replies'] != null
+      replies: m['replies'] is List
           ? (m['replies'] as List)
-              .map((reply) => Comment.fromMap(reply as Map))
+              .whereType<Map>()
+              .map((reply) => Comment.fromMap(reply))
               .toList()
           : null,
     );

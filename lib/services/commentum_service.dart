@@ -721,9 +721,17 @@ class CommentumService extends GetxController {
         final commentsList = data['comments'] as List<dynamic>? ?? [];
         final pagination = data['pagination'] as Map<String, dynamic>? ?? {};
 
-        final mapped = commentsList
-            .map((c) => _mapCommentumToAnymeXComment(Map<String, dynamic>.from(c)))
-            .toList();
+        final mapped = <Comment>[];
+        for (final c in commentsList) {
+          try {
+            mapped.add(
+                _mapCommentumToAnymeXComment(Map<String, dynamic>.from(c as Map)));
+          } catch (e) {
+            Logger.i('Skipping malformed comment: $e | $c');
+          }
+        }
+        Logger.i(
+            'Commentum comments: ${commentsList.length} received, ${mapped.length} parsed ($_trackerName/$cleanId scope=$scope)');
         final organized = organizeComments(mapped, sort: sort);
 
         final total = (pagination['total_roots'] as num?)?.toInt() ??
@@ -741,7 +749,9 @@ class CommentumService extends GetxController {
           limit: limit,
         );
       } else {
-        Logger.i('Failed to fetch comments: ${response?.statusCode}');
+        final body = response?.body ?? '';
+        Logger.i(
+            'Failed to fetch comments: ${response?.statusCode} ${uriDebug(_trackerName, cleanId, scope)} ${body.length > 300 ? body.substring(0, 300) : body}');
         return CommentsPageResult.empty(page: page, limit: limit);
       }
     } catch (e) {
@@ -749,6 +759,9 @@ class CommentumService extends GetxController {
       return CommentsPageResult.empty(page: page, limit: limit);
     }
   }
+
+  String uriDebug(String tracker, String id, String? scope) =>
+      '/media/$tracker/$id/comments?scope=$scope';
 
   Future<List<Comment>> fetchComments(
     String mediaId, {
