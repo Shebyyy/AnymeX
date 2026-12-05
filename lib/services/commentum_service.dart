@@ -12,6 +12,7 @@ import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex_extension_runtime_bridge/Models/Source.dart' show ItemType;
 import 'package:anymex/models/notification/announcement.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/notification.dart';
@@ -172,9 +173,9 @@ class CommentumService extends GetxController {
           if (tail.contains('anime')) return 'anime';
           return 'tv';
         }
-        return media.mediaType.isManga ? 'movie' : 'anime';
+        return (media.mediaType == ItemType.manga) ? 'movie' : 'anime';
       }
-      return media.mediaType.isManga ? 'manga' : 'anime';
+      return (media.mediaType == ItemType.manga) ? 'manga' : 'anime';
     }
     return null;
   }
