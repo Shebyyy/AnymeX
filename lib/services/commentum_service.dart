@@ -15,7 +15,6 @@ import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/notification/announcement.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/notification.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -52,31 +51,16 @@ class CommentumService extends GetxController {
   // Base URL, Headers & Session State
   // ---------------------------------------------------------------------------
 
-  String get _baseUrl {
-    final envBase = (dotenv.env['COMMENTS_BASE_URL'] ?? '').trim();
-    if (envBase.isEmpty) {
-      throw StateError('COMMENTS_BASE_URL is missing in .env');
-    }
-    var clean = envBase.endsWith('/')
-        ? envBase.substring(0, envBase.length - 1)
-        : envBase;
-    if (clean.endsWith('/api')) {
-      clean = clean.substring(0, clean.length - 4);
-    } else if (clean.endsWith('/v1')) {
-      clean = clean.substring(0, clean.length - 3);
-    }
-    return clean;
-  }
+  // Temporary hardcoded v3 endpoint & client token while testing (will switch back to .env later).
+  static const String _hardcodedBaseUrl = 'https://commentum.duckdns.org';
+  static const String _hardcodedApiToken =
+      'cmt_75f2640ae8d2870a0e77074ccb6cb318b5e736a7552a1fb4';
+
+  String get _baseUrl => _hardcodedBaseUrl;
 
   String get baseUrl => _baseUrl;
 
-  String get _apiToken {
-    final key = (dotenv.env['COMMENTS_API_TOKEN'] ??
-            dotenv.env['COMMENTS_CLIENT_KEY'] ??
-            '')
-        .trim();
-    return key;
-  }
+  String get _apiToken => _hardcodedApiToken;
 
   Uri _v1Uri(String path, [Map<String, String>? query]) {
     final cleanPath = path.startsWith('/') ? path : '/$path';
