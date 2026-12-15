@@ -12,6 +12,7 @@ import 'package:anymex/screens/settings/sub_settings/settings_logs.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_network.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_player.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_reader.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_remote.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_services.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_shortcuts.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_storage_manager.dart';
@@ -1788,6 +1789,38 @@ abstract final class SettingsRegistry {
           category: 'About',
           icon: HugeIcons.strokeRoundedAlertSquare,
           searchTags: ['rules', 'guidelines', 'moderation'],
+        ),
+      ],
+    ),
+    SettingsCategory(
+      id: 'remote',
+      groupTitle: 'Data, Network & System',
+      title: 'Remote Control',
+      description:
+          'Control this device from the AnymeX app on your phone over the local network',
+      icon: Icons.settings_remote_rounded,
+      destination: () => const SettingsRemote(),
+      items: [
+        SettingItem(
+          title: 'Allow Phone Remote',
+          category: 'Remote Control',
+          section: 'Phone Remote',
+          icon: Icons.settings_remote_rounded,
+          searchTags: ['phone remote', 'touchpad', 'keyboard remote', 'tv'],
+        ),
+        SettingItem(
+          title: 'Pairing Code',
+          category: 'Remote Control',
+          section: 'Phone Remote',
+          icon: Icons.dialpad_rounded,
+          searchTags: ['pair', 'pin', 'connect'],
+        ),
+        SettingItem(
+          title: 'Self Test',
+          category: 'Remote Control',
+          section: 'Self Test',
+          icon: Icons.touch_app_rounded,
+          searchTags: ['pointer', 'inject', 'scroll', 'test'],
         ),
       ],
     ),

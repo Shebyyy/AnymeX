@@ -46,6 +46,9 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/services/shortcuts/global_shortcut_handlers.dart';
 import 'package:anymex/services/shortcuts/shortcut_action.dart';
 import 'package:anymex/services/shortcuts/shortcut_service.dart';
+import 'package:anymex/services/remote/remote_banner.dart';
+import 'package:anymex/services/remote/remote_nav.dart';
+import 'package:anymex/services/remote/remote_server.dart';
 import 'package:anymex/screens/manga/home_page.dart';
 import 'package:anymex/screens/novel/home_page.dart';
 import 'package:anymex/services/upscale/shader_registry.dart';
@@ -151,12 +154,14 @@ void initDeepLinkListener(List<String> args) async {
     final initialUri = await appLinks.getInitialLink();
     if (initialUri != null) Deeplink.handleDeepLink(initialUri);
   } catch (err) {
-    errorSnackBar(Get.context!.l10n.errorGettingInitialDeepLink(err.toString()));
+    errorSnackBar(
+        Get.context!.l10n.errorGettingInitialDeepLink(err.toString()));
   }
 
   appLinks.uriLinkStream.listen(
     (uri) => Deeplink.handleDeepLink(uri),
-    onError: (err) => errorSnackBar(Get.context!.l10n.errorOpeningLink(err.toString())),
+    onError: (err) =>
+        errorSnackBar(Get.context!.l10n.errorOpeningLink(err.toString())),
   );
 }
 
@@ -269,7 +274,8 @@ void main(List<String> args) async {
                 const SizedBox(height: 12),
                 Text(
                   Get.context!.l10n.errorGeneric,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
@@ -331,6 +337,8 @@ void _initializeGetxController() async {
     Get.put(NotificationController(), permanent: true);
     Get.put(StatsTracker());
     Get.put(ShortcutService(), permanent: true);
+    Get.put(RemoteServer(), permanent: true);
+    Get.put(RemoteNav(), permanent: true);
     Get.lazyPut(() => CacheController());
     Get.lazyPut(() => MediaModeController());
     Get.lazyPut(() => DownloadSearchController());
@@ -465,6 +473,7 @@ class _MainAppState extends State<MainApp> {
           themeMode: themeCtrl.themeMode,
           home:
               _showMainApp ? const FilterScreen() : const AnymeXSplashScreen(),
+          navigatorObservers: [RemoteNavObserver()],
           builder: (context, child) {
             if (child == null) return const SizedBox.shrink();
             final isDesktop = AnymeXTitleBar.isSupported;
@@ -511,12 +520,14 @@ class _MainAppState extends State<MainApp> {
                         child: AnymeXTitleBar.titleBar(),
                       ),
                       const FpsMeter(),
+                      const RemoteBanner(),
                     ],
                   )
                 : Stack(
                     children: [
                       child,
                       const FpsMeter(),
+                      const RemoteBanner(),
                     ],
                   );
 
@@ -679,7 +690,8 @@ class _FilterScreenState extends State<FilterScreen> {
         KvHelper.get<String>('last_seen_app_version', defaultVal: '');
     if (lastSeen.isNotEmpty && lastSeen != current) {
       if (context.mounted) {
-        snackBar(Get.context!.l10n.updatedToV(current.toString()), title: Get.context!.l10n.whatSNew);
+        snackBar(Get.context!.l10n.updatedToV(current.toString()),
+            title: Get.context!.l10n.whatSNew);
       }
     }
     KvHelper.set('last_seen_app_version', current);
@@ -778,6 +790,35 @@ class _FilterScreenState extends State<FilterScreen> {
     setState(() {
       _mobileSelectedIndex = index;
     });
+  }
+
+  void _reportNavTabs(List<String> navTabs, int index, bool isSimkl) {
+    final nav = RemoteNav.maybe;
+    if (nav == null || navTabs.isEmpty) return;
+    final l10n = context.l10n;
+    nav.reportShell(
+      <String>[
+        for (final tab in navTabs)
+          switch (tab) {
+            'Home' => l10n.navHome,
+            'Discover' => l10n.navDiscover,
+            'Search' => l10n.navSearch,
+            'Library' => l10n.navLibrary,
+            'History' => l10n.navHistory,
+            'Anime' => isSimkl ? l10n.navMovies : l10n.navAnime,
+            'Manga' => isSimkl ? l10n.navSeries : l10n.navManga,
+            'Novel' => l10n.navNovel,
+            'Extensions' => l10n.navExtensions,
+            'Stats' => l10n.navStats,
+            _ => tab,
+          },
+      ],
+      index.clamp(0, navTabs.length - 1),
+      (i) {
+        if (i < 0 || i >= navTabs.length) return;
+        _goToTab(navTabs[i]);
+      },
+    );
   }
 
   List<String> _getNavTabs(ServiceHandler authService, Settings settings) {
@@ -1079,6 +1120,9 @@ class _FilterScreenState extends State<FilterScreen> {
               ];
               final validIndex =
                   _selectedIndex.clamp(0, desktopRoutes.length - 1);
+              final isSimkl =
+                  authService.serviceType.value == ServicesType.simkl;
+              _reportNavTabs(navTabs, validIndex - 1, isSimkl);
               return LazyIndexedStack(
                 index: validIndex,
                 children: desktopRoutes,
@@ -1101,6 +1145,7 @@ class _FilterScreenState extends State<FilterScreen> {
       ];
       final validIndex = _mobileSelectedIndex.clamp(0, mobileRoutes.length - 1);
 
+      _reportNavTabs(navTabs, validIndex, isSimkl);
       return PopScope(
           canPop: false,
           onPopInvoked: (bool didPop) async {

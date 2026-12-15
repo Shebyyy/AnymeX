@@ -10,6 +10,8 @@
     <true/>
     <!-- <key>FLTEnableImpeller</key>
     <false /> -->
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>AnymeX finds and controls other AnymeX devices on your local network.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>This app needs access to photo library to save backup files</string>
     <key>NSPhotoLibraryAddUsageDescription</key>

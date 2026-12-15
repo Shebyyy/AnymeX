@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:anymex/services/remote/remote_nav.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 
 enum AnymeXTabBarTheme { shapeMorph, expandingCapsule }
 
@@ -64,6 +66,21 @@ class AnymeXTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bar = _buildBar(context);
+    final nav = RemoteNav.maybe;
+    if (nav == null) return bar;
+    return Obx(() {
+      nav.tick.value;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+        nav.reportScreen(selectTabs, selectedIndex, onTabSelected);
+      });
+      return bar;
+    });
+  }
+
+  Widget _buildBar(BuildContext context) {
     final colors = context.colors;
     final total = selectTabs.length;
     final palette = (

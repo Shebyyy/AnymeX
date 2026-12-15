@@ -171,6 +171,15 @@ class ShortcutService extends GetxService {
     };
   }
 
+  bool invoke(String actionId) {
+    final handler = _handlers[actionId];
+    if (handler == null) return false;
+    handler();
+    return true;
+  }
+
+  bool hasHandler(String actionId) => _handlers.containsKey(actionId);
+
 
   bool _isTyping() {
     final ctx = FocusManager.instance.primaryFocus?.context;

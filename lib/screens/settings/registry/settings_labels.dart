@@ -146,6 +146,13 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'TTS Auto Advance' => l10n.ttsAutoAdvance,
     'Reset Novel Reader Settings' => l10n.resetNovelReaderSettings,
     'Data, Network & System' => l10n.dataNetworkSystem,
+    'Remote Control' => l10n.remoteControl,
+    'Control this device from the AnymeX app on your phone over the local network' =>
+      l10n.remoteControlDescription,
+    'Phone Remote' => l10n.phoneRemote,
+    'Allow Phone Remote' => l10n.allowPhoneRemote,
+    'Pairing Code' => l10n.pairingCode,
+    'Self Test' => l10n.selfTest,
     'Downloads' => l10n.downloads,
     'Download directory, concurrency & HLS segments' => l10n.downloadDirectoryConcurrencyHlsSegments,
     'Download Path' => l10n.downloadPath,
