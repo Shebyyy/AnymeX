@@ -157,6 +157,11 @@ class _ReadingPageState extends State<ReadingPage> {
       } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
         isNext = isReversed;
         isPrev = !isReversed;
+      } else if (event.logicalKey == LogicalKeyboardKey.select ||
+          event.logicalKey == LogicalKeyboardKey.enter ||
+          event.logicalKey == LogicalKeyboardKey.gameButtonA) {
+        controller.toggleControls();
+        return KeyEventResult.handled;
       }
 
       if (isNext) {
@@ -213,7 +218,25 @@ class _ReadingPageState extends State<ReadingPage> {
         colorScheme: posterScheme ?? Theme.of(context).colorScheme,
       ),
       child: Builder(
-        builder: (themedCtx) => Focus(
+        builder: (themedCtx) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (controller.showChapters.value) {
+              controller.showChapters.value = false;
+              return;
+            }
+            if (controller.showSettings.value) {
+              controller.showSettings.value = false;
+              return;
+            }
+            if (controller.showControls.value) {
+              controller.showControls.value = false;
+              return;
+            }
+            Navigator.of(themedCtx).pop();
+          },
+          child: Focus(
           focusNode: _focusNode,
           autofocus: true,
           onKeyEvent: _onKey,
@@ -252,6 +275,7 @@ class _ReadingPageState extends State<ReadingPage> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

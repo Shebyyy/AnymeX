@@ -11,6 +11,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -155,7 +156,9 @@ class _DynamicBottomSheetState extends State<DynamicBottomSheet>
                           animation: _slideController,
                           builder: (context, childWidget) {
                             if (_slideController.status ==
-                                AnimationStatus.completed) {
+                                    AnimationStatus.completed &&
+                                !(Get.isRegistered<Settings>() &&
+                                    Get.find<Settings>().isTV.value)) {
                               return BackdropFilter(
                                 filter: ImageFilter.blur(
                                     sigmaX: 16.0, sigmaY: 16.0),

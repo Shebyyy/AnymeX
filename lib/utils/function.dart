@@ -18,6 +18,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:html/parser.dart';
 import 'package:intl/intl.dart';
@@ -778,6 +779,11 @@ int getResponsiveCrossAxisVal(double screenWidth, {int itemWidth = 150}) {
 
 Future<bool> isTv() async {
   if (!Platform.isAndroid) return false;
+  try {
+    final result = await const MethodChannel('com.ryan.anymex/utils')
+        .invokeMethod<bool>('isTvDevice');
+    if (result != null) return result;
+  } catch (_) {}
   DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
   AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
   bool isTV = androidInfo.systemFeatures.contains('android.software.leanback');

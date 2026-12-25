@@ -154,7 +154,17 @@ class _WatchScreenState extends State<WatchScreen> {
     } catch (_) {}
   }
 
-  Future<bool> _onWillPop() {
+  Future<bool> _onWillPop() async {
+    if (controller.isAnyPaneOpened) {
+      controller.closePanes();
+      return false;
+    }
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isTV.value &&
+        controller.showControls.value) {
+      controller.showControls.value = false;
+      return false;
+    }
     return WatchiumService.confirmAndLeave(context);
   }
 

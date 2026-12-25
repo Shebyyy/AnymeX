@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io' show Platform;
 import 'dart:ui';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex_extension_runtime_bridge/Engines/TorrentEngine/Models/TorrentInfo.dart';
@@ -182,7 +183,9 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
                           topLeft: Radius.circular(24),
                           bottomLeft: Radius.circular(24),
                         ),
-                        child: _controller.status == AnimationStatus.completed
+                        child: _controller.status == AnimationStatus.completed &&
+                                !(Get.isRegistered<Settings>() &&
+                                    Get.find<Settings>().isTV.value)
                             ? BackdropFilter(
                                 filter: ImageFilter.blur(
                                   sigmaX: 16.0,

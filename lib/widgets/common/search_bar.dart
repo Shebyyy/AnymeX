@@ -54,41 +54,50 @@ class CustomSearchBar extends StatefulWidget {
 }
 
 class _CustomSearchBarState extends State<CustomSearchBar> {
-  late FocusNode _focusNode;
+  FocusNode? _ownedFocusNode;
   final settings = Get.find<Settings>();
+
+  FocusNode get _effectiveFocusNode => widget.focusNode ?? _ownedFocusNode!;
 
   @override
   void initState() {
     super.initState();
-    if (settings.isTV.value) {
-      _focusNode = FocusNode(
+    if (widget.focusNode == null) {
+      _ownedFocusNode = FocusNode(
         onKeyEvent: (node, event) {
-          if (event is KeyDownEvent) {
-            if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-              _focusNode.focusInDirection(TraversalDirection.left);
-              return KeyEventResult.skipRemainingHandlers;
-            } else if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-              _focusNode.focusInDirection(TraversalDirection.right);
-              return KeyEventResult.skipRemainingHandlers;
-            } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-              _focusNode.focusInDirection(TraversalDirection.up);
-              return KeyEventResult.skipRemainingHandlers;
-            } else if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-              _focusNode.focusInDirection(TraversalDirection.down);
-              return KeyEventResult.skipRemainingHandlers;
-            }
+          if (!settings.isTV.value || event is! KeyDownEvent) {
+            return KeyEventResult.ignored;
+          }
+          final text = widget.controller.text;
+          final selection = widget.controller.selection;
+          if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+            return node.focusInDirection(TraversalDirection.up)
+                ? KeyEventResult.handled
+                : KeyEventResult.ignored;
+          } else if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+            return node.focusInDirection(TraversalDirection.down)
+                ? KeyEventResult.handled
+                : KeyEventResult.ignored;
+          } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+              (text.isEmpty || selection.baseOffset <= 0)) {
+            return node.focusInDirection(TraversalDirection.left)
+                ? KeyEventResult.handled
+                : KeyEventResult.ignored;
+          } else if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
+              (text.isEmpty || selection.baseOffset >= text.length)) {
+            return node.focusInDirection(TraversalDirection.right)
+                ? KeyEventResult.handled
+                : KeyEventResult.ignored;
           }
           return KeyEventResult.ignored;
         },
       );
-    } else {
-      _focusNode = FocusNode();
     }
   }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    _ownedFocusNode?.dispose();
     super.dispose();
   }
 
@@ -101,7 +110,7 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
       padding: widget.padding ??
           const EdgeInsets.symmetric(vertical: 6.0, horizontal: 16.0),
       child: TextField(
-        focusNode: widget.focusNode ?? _focusNode,
+        focusNode: _effectiveFocusNode,
         controller: widget.controller,
         onSubmitted: widget.onSubmitted,
         onChanged: widget.onChanged,

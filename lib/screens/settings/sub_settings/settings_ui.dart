@@ -106,6 +106,27 @@ class _SettingsUiState extends State<SettingsUi> {
                       AnymeXSectionBuilder(
                         title: context.l10n.navigationHomeLayout,
                         children: [
+                          AnymeXTile.pills<String>(
+                            icon: Icons.tv_rounded,
+                            title: 'TV Mode',
+                            value: settings.tvModeOverride.value,
+                            options: const ['auto', 'on', 'off'],
+                            optionLabelTransformer: (mode) => switch (mode) {
+                              'on' => 'On',
+                              'off' => 'Off',
+                              _ => 'Auto',
+                            },
+                            optionDescriptionTransformer: (mode) =>
+                                switch (mode) {
+                              'on' =>
+                                'Force D-pad focus rings, TV dialogs, and low-RAM/low-blur optimizations',
+                              'off' => 'Disable TV layout and optimizations',
+                              _ => 'Detect Android TV automatically',
+                            },
+                            onChanged: (mode) {
+                              settings.setTvModeOverride(mode);
+                            },
+                          ),
                           AnymeXTile.pills<bool>(
                             icon: Icons.view_sidebar_rounded,
                             title: context.l10n.navBarLayout,

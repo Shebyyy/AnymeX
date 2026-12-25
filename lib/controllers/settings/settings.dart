@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/custom_card_style.dart';
@@ -163,7 +164,11 @@ class Settings extends GetxController {
   RxInt hlsParallelSegments = 3.obs;
   RxBool enableJxlCompression = false.obs;
 
-  RxBool isTV = false.obs;
+  static bool initialIsTV = false;
+  static const String _tvModeOverrideKey = 'tv_mode_override_v1';
+  RxBool isTV = initialIsTV.obs;
+  RxString tvModeOverride = 'auto'.obs;
+  bool get shouldDisableBlur => isTV.value;
   RxBool enableSeekPreview = true.obs;
   final _selectedShader = ''.obs;
   final _selectedProfile = 'MID-END'.obs;
@@ -261,9 +266,21 @@ class Settings extends GetxController {
     Logger.setFileLoggingEnabled(writeLogToFile.value,
         customPath: customLogDirectory.value);
 
-    isTv().then((e) {
-      isTV.value = e;
-    });
+    final savedTvOverride =
+        KvHelper.get<String>(_tvModeOverrideKey, defaultVal: 'auto');
+    tvModeOverride.value = savedTvOverride;
+    if (savedTvOverride == 'on') {
+      isTV.value = true;
+    } else if (savedTvOverride == 'off') {
+      isTV.value = false;
+    } else {
+      isTV.value = Settings.initialIsTV;
+      isTv().then((e) {
+        if (tvModeOverride.value == 'auto' && e != isTV.value) {
+          isTV.value = e;
+        }
+      });
+    }
     PlayerShaders.createMpvConfigFolder();
     PlayerShaders.getMpvPath().then((e) {
       mpvPath.value = e;
@@ -287,6 +304,22 @@ class Settings extends GetxController {
     } else {
       enableSeekPreview.value =
           UISettingsKeys.enableSeekPreview.get<bool>(true);
+    }
+  }
+
+  void setTvModeOverride(String mode) {
+    tvModeOverride.value = mode;
+    KvHelper.set<String>(_tvModeOverrideKey, mode);
+    if (mode == 'on') {
+      isTV.value = true;
+    } else if (mode == 'off') {
+      isTV.value = false;
+    } else {
+      isTv().then((e) {
+        if (tvModeOverride.value == 'auto') {
+          isTV.value = e;
+        }
+      });
     }
   }
 

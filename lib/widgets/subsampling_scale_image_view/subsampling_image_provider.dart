@@ -144,6 +144,7 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
           alignment: widget.alignment,
           isAntiAlias: false,
           enableLoadState: true,
+          clearMemoryCacheWhenDispose: true,
           loadStateChanged: (ext.ExtendedImageState state) {
             if (state.extendedImageLoadState == ext.LoadState.loading) {
               return widget.placeholder;

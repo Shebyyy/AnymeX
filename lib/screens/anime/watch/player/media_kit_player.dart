@@ -131,19 +131,26 @@ class MediaKitPlayer extends base.BasePlayer {
           await mpv.setProperty("ao", "audiotrack");
         }
       }
+      final isTV = Settings.initialIsTV ||
+          (Get.isRegistered<Settings>() && Get.find<Settings>().isTV.value);
+      final effectiveBufferSize = isTV
+          ? bufferSize.clamp(8 * 1024 * 1024, 16 * 1024 * 1024)
+          : bufferSize;
+      final backBufferSize = isTV
+          ? 4 * 1024 * 1024
+          : (bufferSize ~/ 3).clamp(8 * 1024 * 1024, 16 * 1024 * 1024);
       await mpv.setProperty("hwdec", config.hwdec);
       await mpv.setProperty("autosync", "30");
-      await mpv.setProperty("framedrop", "no");
+      await mpv.setProperty("framedrop", isTV ? "vo" : "no");
       await mpv.setProperty("cache-on-disk", "no");
       await mpv.setProperty("network-timeout", "30");
-      await mpv.setProperty("demuxer-readahead-secs", "20");
-      await mpv.setProperty("demuxer-max-bytes", "$bufferSize");
-      await mpv.setProperty(
-        "demuxer-max-back-bytes",
-        "${(bufferSize ~/ 3).clamp(8 * 1024 * 1024, 16 * 1024 * 1024)}",
-      );
+      await mpv.setProperty("demuxer-readahead-secs", isTV ? "12" : "20");
+      await mpv.setProperty("demuxer-max-bytes", "$effectiveBufferSize");
+      await mpv.setProperty("demuxer-max-back-bytes", "$backBufferSize");
       if (!Platform.isAndroid && !Platform.isIOS) {
         await mpv.setProperty("vd-lavc-threads", "4");
+      } else if (isTV && config.hwdec == 'no') {
+        await mpv.setProperty("vd-lavc-threads", "2");
       }
       await mpv.setProperty("cache", "yes");
       final savedAudioLayout =
@@ -515,7 +522,9 @@ class MediaKitPlayer extends base.BasePlayer {
             SubtitleViewConfiguration(visible: config.useLibass),
       );
 
-      if (!ambient) return primaryVideo;
+      final isTV = Settings.initialIsTV ||
+          (Get.isRegistered<Settings>() && Get.find<Settings>().isTV.value);
+      if (!ambient || isTV) return primaryVideo;
 
       return ColoredBox(
         color: Colors.black,

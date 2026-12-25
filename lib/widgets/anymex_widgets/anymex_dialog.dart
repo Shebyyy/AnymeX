@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
@@ -54,7 +55,9 @@ class AnymeXDialog extends StatefulWidget {
     return showDialog(
       context: context,
       barrierDismissible: !forceAction,
-      builder: (context) => AnymeXDialog(
+      builder: (context) => FocusScope(
+        autofocus: true,
+        child: AnymeXDialog(
         title: title,
         message: message,
         contentWidget: contentWidget,
@@ -72,6 +75,7 @@ class AnymeXDialog extends StatefulWidget {
         cancelResultGetter: cancelResultGetter,
         autoDismiss: autoDismiss,
         width: width,
+        ),
       ),
     );
   }
@@ -149,8 +153,11 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
   Widget build(BuildContext context) {
     final radius = 50.multiplyRadius();
     final buttonRadius = 30.multiplyRadius();
+    final isTV =
+        Get.isRegistered<Settings>() && Get.find<Settings>().isTV.value;
     final immediateBlur = UISettingsKeys.immediateBlur.get<bool>(false);
-    final dialogBlurEnabled = UISettingsKeys.dialogBlurEnabled.get<bool>(true);
+    final dialogBlurEnabled =
+        !isTV && UISettingsKeys.dialogBlurEnabled.get<bool>(true);
     final dialogBlurAmount = UISettingsKeys.dialogBlurAmount.get<double>(20.0);
     final enableBlur = widget.translucent &&
         (immediateBlur || !_isMoving) &&

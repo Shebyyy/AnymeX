@@ -1005,9 +1005,24 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
             key == LogicalKeyboardKey.digit4 ||
             key == LogicalKeyboardKey.digit5 ||
             key == LogicalKeyboardKey.digit6);
+    final isMediaKey = key == LogicalKeyboardKey.mediaPlayPause ||
+        key == LogicalKeyboardKey.mediaPlay ||
+        key == LogicalKeyboardKey.mediaPause ||
+        key == LogicalKeyboardKey.mediaFastForward ||
+        key == LogicalKeyboardKey.mediaRewind ||
+        key == LogicalKeyboardKey.mediaTrackNext ||
+        key == LogicalKeyboardKey.mediaTrackPrevious;
+    final isSelectKey = key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.gameButtonA;
     final isNavOrPlaybackKey = key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.arrowRight ||
-        key == LogicalKeyboardKey.space;
+        key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.space ||
+        isMediaKey ||
+        isSelectKey;
 
     if (!isShaderHotkey && !isNavOrPlaybackKey) {
       return KeyEventResult.ignored;
@@ -1018,10 +1033,14 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     }
 
     if (event is KeyRepeatEvent) {
-      if (key == LogicalKeyboardKey.arrowLeft) {
+      if (key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.mediaRewind) {
         _handleLeftSeek();
-      } else if (key == LogicalKeyboardKey.arrowRight) {
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.arrowRight ||
+          key == LogicalKeyboardKey.mediaFastForward) {
         _handleRightSeek();
+        return KeyEventResult.handled;
       }
       return KeyEventResult.handled;
     }
@@ -1046,15 +1065,52 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
         return KeyEventResult.handled;
       }
 
-      if (key == LogicalKeyboardKey.arrowLeft) {
+      if (key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.mediaRewind) {
         _handleLeftSeek();
         return KeyEventResult.handled;
-      } else if (key == LogicalKeyboardKey.arrowRight) {
+      } else if (key == LogicalKeyboardKey.arrowRight ||
+          key == LogicalKeyboardKey.mediaFastForward) {
         _handleRightSeek();
         return KeyEventResult.handled;
-      } else if (key == LogicalKeyboardKey.space) {
+      } else if (key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.arrowDown) {
+        if (!widget.controller.showControls.value) {
+          widget.controller.toggleControls();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      } else if (key == LogicalKeyboardKey.space ||
+          key == LogicalKeyboardKey.mediaPlayPause) {
         widget.controller.togglePlayPause();
         return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.mediaPlay) {
+        if (!widget.controller.isPlaying.value) {
+          widget.controller.togglePlayPause();
+        }
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.mediaPause) {
+        if (widget.controller.isPlaying.value) {
+          widget.controller.togglePlayPause();
+        }
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.mediaTrackNext) {
+        if (widget.controller.hasNextEpisode) {
+          widget.controller.navigator(true);
+        }
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.mediaTrackPrevious) {
+        if (widget.controller.hasPreviousEpisode) {
+          widget.controller.navigator(false);
+        }
+        return KeyEventResult.handled;
+      } else if (isSelectKey) {
+        if (!widget.controller.showControls.value) {
+          widget.controller.togglePlayPause();
+          widget.controller.toggleControls();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
       }
     }
 

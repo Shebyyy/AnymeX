@@ -525,59 +525,69 @@ class _ClassicDesktopNavItem extends StatefulWidget {
 
 class _ClassicDesktopNavItemState extends State<_ClassicDesktopNavItem> {
   bool _isHovered = false;
+  bool _isFocused = false;
 
   @override
   Widget build(BuildContext context) {
     final isSelected = widget.isSelected;
     final theme = widget.theme;
     final item = widget.item;
+    final highlighted = _isHovered || _isFocused;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
-      child: AnymexOnTap(
-        margin: 0,
-        scale: 0.97,
-        onTap: () => item.onTap(widget.index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 56,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            color: isSelected
-                ? theme.colorScheme.primary.opaque(0.14, iReallyMeanIt: true)
-                : _isHovered
-                    ? theme.colorScheme.onSurface
-                        .opaque(0.06, iReallyMeanIt: true)
-                    : Colors.transparent,
-            border: isSelected
-                ? Border.all(
-                    color: theme.colorScheme.primary
-                        .opaque(0.2, iReallyMeanIt: true),
-                    width: 0.6,
-                  )
-                : Border.all(color: Colors.transparent, width: 0.6),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
-                width: 3,
-                height: isSelected ? 24 : 0,
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? theme.colorScheme.primary
+      child: Focus(
+        canRequestFocus: false,
+        onFocusChange: (focused) {
+          if (_isFocused != focused) {
+            setState(() => _isFocused = focused);
+          }
+        },
+        child: AnymexOnTap(
+          margin: 0,
+          scale: 0.97,
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => item.onTap(widget.index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            height: 56,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              color: isSelected
+                  ? theme.colorScheme.primary.opaque(0.14, iReallyMeanIt: true)
+                  : highlighted
+                      ? theme.colorScheme.onSurface
+                          .opaque(0.06, iReallyMeanIt: true)
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(1.5),
+              border: isSelected
+                  ? Border.all(
+                      color: theme.colorScheme.primary
+                          .opaque(0.2, iReallyMeanIt: true),
+                      width: 0.6,
+                    )
+                  : Border.all(color: Colors.transparent, width: 0.6),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
+                  width: 3,
+                  height: isSelected ? 24 : 0,
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? theme.colorScheme.primary
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(1.5),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              item.altIcon ??
-                  AnimatedScale(
-                    scale: _isHovered || isSelected ? 1.08 : 1.0,
+                const SizedBox(width: 8),
+                item.altIcon ??
+                    AnimatedScale(
+                      scale: highlighted || isSelected ? 1.08 : 1.0,
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
                     child: Icon(
@@ -585,7 +595,7 @@ class _ClassicDesktopNavItemState extends State<_ClassicDesktopNavItem> {
                       key: ValueKey(isSelected),
                       color: isSelected
                           ? theme.colorScheme.primary
-                          : _isHovered
+                          : highlighted
                               ? theme.colorScheme.onSurface
                                   .opaque(0.85, iReallyMeanIt: true)
                               : theme.colorScheme.onSurface
@@ -597,6 +607,7 @@ class _ClassicDesktopNavItemState extends State<_ClassicDesktopNavItem> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

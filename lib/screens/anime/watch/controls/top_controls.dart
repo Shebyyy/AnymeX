@@ -8,6 +8,7 @@ import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart'
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -73,7 +74,9 @@ class TopControls extends StatelessWidget {
                   ],
                 ),
               ),
-              child: enableBlur
+              child: enableBlur &&
+                      !(Get.isRegistered<Settings>() &&
+                          Get.find<Settings>().isTV.value)
                   ? BackdropFilter(
                       filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                       child: _buildContent(theme, isDesktop),

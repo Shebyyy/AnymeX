@@ -45,30 +45,35 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
   @override
   void initState() {
     super.initState();
-    if (settings.isTV.value) {
-      _focusNode = FocusNode(
-        onKeyEvent: (node, event) {
-          if (event is KeyDownEvent) {
-            if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-              _focusNode.focusInDirection(TraversalDirection.left);
-              return KeyEventResult.skipRemainingHandlers;
-            } else if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-              _focusNode.focusInDirection(TraversalDirection.right);
-              return KeyEventResult.skipRemainingHandlers;
-            } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-              _focusNode.focusInDirection(TraversalDirection.up);
-              return KeyEventResult.skipRemainingHandlers;
-            } else if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-              _focusNode.focusInDirection(TraversalDirection.down);
-              return KeyEventResult.skipRemainingHandlers;
-            }
-          }
+    _focusNode = FocusNode(
+      onKeyEvent: (node, event) {
+        if (!settings.isTV.value || event is! KeyDownEvent) {
           return KeyEventResult.ignored;
-        },
-      );
-    } else {
-      _focusNode = FocusNode();
-    }
+        }
+        final text = widget.controller.text;
+        final selection = widget.controller.selection;
+        if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+          return node.focusInDirection(TraversalDirection.up)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored;
+        } else if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          return node.focusInDirection(TraversalDirection.down)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored;
+        } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+            (text.isEmpty || selection.baseOffset <= 0)) {
+          return node.focusInDirection(TraversalDirection.left)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored;
+        } else if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
+            (text.isEmpty || selection.baseOffset >= text.length)) {
+          return node.focusInDirection(TraversalDirection.right)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored;
+        }
+        return KeyEventResult.ignored;
+      },
+    );
   }
 
   @override

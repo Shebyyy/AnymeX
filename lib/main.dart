@@ -230,6 +230,14 @@ void main(List<String> args) async {
     await safeCall(() => AnilistBackgroundSync.init(),
         errorMessage: 'Failed to initialize background sync');
 
+    await safeCall(() async {
+      Settings.initialIsTV = await isTv();
+      if (Settings.initialIsTV) {
+        PaintingBinding.instance.imageCache.maximumSizeBytes = 40 * 1024 * 1024;
+        PaintingBinding.instance.imageCache.maximumSize = 80;
+      }
+    }, errorMessage: 'Failed to detect TV mode');
+
     _initializeGetxController();
     AutoBackupService.instance.init();
 
@@ -1019,7 +1027,23 @@ class _FilterScreenState extends State<FilterScreen> {
 
   Widget _buildDesktopLayout(BuildContext context, ServiceHandler authService) {
     final settings = Get.find<Settings>();
-    return Scaffold(
+    return Obx(() {
+      final navTabs = _getNavTabs(authService, settings);
+      final homeIndex = navTabs.indexOf('Home');
+      final desktopHomeIndex = homeIndex == -1 ? 1 : homeIndex + 1;
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (bool didPop, _) async {
+          if (didPop) return;
+          if (_selectedIndex != desktopHomeIndex) {
+            setState(() {
+              _selectedIndex = desktopHomeIndex;
+            });
+          } else {
+            const MethodChannel("com.ryan.anymex/utils").invokeMethod("exitApp");
+          }
+        },
+        child: Scaffold(
       extendBody: true,
       backgroundColor: Get.find<ThemeController>().isOled
           ? Colors.black
@@ -1137,7 +1161,9 @@ class _FilterScreenState extends State<FilterScreen> {
           ),
         ],
       ),
-    );
+    ),
+      );
+    });
   }
 
   Widget _buildAndroidLayout(ServiceHandler authService) {

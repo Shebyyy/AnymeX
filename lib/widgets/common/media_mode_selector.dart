@@ -13,6 +13,7 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -151,7 +152,8 @@ class MediaModeSelector extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: options.map((opt) {
               final isSelected = activeMode == opt.value;
-              return GestureDetector(
+              return AnymexOnTap(
+                borderRadius: BorderRadius.circular(12),
                 onTap: () => onOptionSelected?.call(opt.value),
                 child: Container(
                   height: 34.0,
@@ -202,9 +204,9 @@ class MediaModeSelector extends StatelessWidget {
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: GestureDetector(
+                    child: AnymexOnTap(
+                      borderRadius: BorderRadius.circular(16),
                       onTap: () => onOptionSelected?.call(opt.value),
-                      behavior: HitTestBehavior.opaque,
                       child: _buildCustomPillItemContent(
                           theme, opt.key, isSelected),
                     ),
@@ -299,7 +301,8 @@ class MediaModeSelector extends StatelessWidget {
                   ],
                   ...options.map((opt) {
                     final isSelected = activeMode == opt.value;
-                    return GestureDetector(
+                    return AnymexOnTap(
+                      borderRadius: BorderRadius.circular(12),
                       onTap: () => controller.mode = opt.value,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 350),
@@ -369,9 +372,9 @@ class MediaModeSelector extends StatelessWidget {
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: GestureDetector(
+                            child: AnymexOnTap(
+                              borderRadius: BorderRadius.circular(16),
                               onTap: () => controller.mode = opt.value,
-                              behavior: HitTestBehavior.opaque,
                               child: _buildPillItemContent(
                                   theme, opt.key, opt.value, isSelected),
                             ),
@@ -415,7 +418,8 @@ class MediaModeSelector extends StatelessWidget {
                 ],
                 ...options.map((opt) {
                   final isSelected = activeMode == opt.value;
-                  return GestureDetector(
+                  return AnymexOnTap(
+                    borderRadius: BorderRadius.circular(12),
                     onTap: () => controller.mode = opt.value,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 350),
@@ -484,9 +488,9 @@ class MediaModeSelector extends StatelessWidget {
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: GestureDetector(
+                          child: AnymexOnTap(
+                            borderRadius: BorderRadius.circular(16),
                             onTap: () => controller.mode = opt.value,
-                            behavior: HitTestBehavior.opaque,
                             child: _buildPillItemContent(
                                 theme, opt.key, opt.value, isSelected),
                           ),
@@ -568,7 +572,8 @@ class MediaModeSelector extends StatelessWidget {
     final String text =
         activeMode == ItemType.anime ? 'Continue Watching' : 'Continue Reading';
 
-    return GestureDetector(
+    return AnymexOnTap(
+      borderRadius: BorderRadius.circular(14),
       onTap: () => _autoPlayLastMedia(context, activeMode, items),
       child: Container(
         height: 34,
@@ -609,7 +614,8 @@ class MediaModeSelector extends StatelessWidget {
     final theme = Theme.of(context);
     final icon = _getIconForMode(activeMode);
 
-    return GestureDetector(
+    return AnymexOnTap(
+      borderRadius: BorderRadius.circular(14),
       onTap: () => _autoPlayLastMedia(context, activeMode, items),
       child: Container(
         height: 34,

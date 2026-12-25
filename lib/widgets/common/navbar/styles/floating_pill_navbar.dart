@@ -6,6 +6,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/navbar.dart';
 import 'package:anymex/widgets/common/navbar/navbar_registry.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -164,7 +165,7 @@ class _FloatingPillNavBarState extends State<_FloatingPillNavBar>
                     : _buildMobileLayout(context, theme),
               );
 
-              if (!isTranslucent) {
+              if (!isTranslucent || Get.find<Settings>().isTV.value) {
                 return navContent;
               }
 
@@ -395,9 +396,9 @@ class _FloatingPillNavBarState extends State<_FloatingPillNavBar>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  GestureDetector(
+                  AnymexOnTap(
+                    borderRadius: BorderRadius.circular(18),
                     onTap: () => item.onTap(index),
-                    behavior: HitTestBehavior.opaque,
                     child: _FloatingPillNavItem(
                       item: item,
                       isSelected: isSelected,
@@ -442,9 +443,9 @@ class _FloatingPillNavBarState extends State<_FloatingPillNavBar>
 
     return Tooltip(
       message: sub.label,
-      child: InkWell(
-        onTap: () => sub.onTap(0),
+      child: AnymexOnTap(
         borderRadius: BorderRadius.circular(12),
+        onTap: () => sub.onTap(0),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

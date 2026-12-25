@@ -5,6 +5,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:palette_generator/palette_generator.dart';
 
@@ -258,12 +259,13 @@ class _AnymeXImageState extends State<AnymeXImage> {
     final dpr = PlatformDispatcher.instance.views.isEmpty
         ? 2.0
         : PlatformDispatcher.instance.views.first.devicePixelRatio.clamp(1.0, 3.0);
+    final maxFallbackWidth = Settings.initialIsTV ? 720 : 1440;
     final decodeWidth = widget.memCacheWidth ??
         (widget.width != null && widget.width!.isFinite && widget.width! > 0
             ? (widget.width! * dpr).round()
             : (widget.height != null && widget.height!.isFinite && widget.height! > 0
                 ? null
-                : (widget.memCacheHeight != null ? null : 1440)));
+                : (widget.memCacheHeight != null ? null : maxFallbackWidth)));
     final decodeHeight = widget.memCacheHeight ??
         (widget.height != null && widget.height!.isFinite && widget.height! > 0
             ? (widget.height! * dpr).round()

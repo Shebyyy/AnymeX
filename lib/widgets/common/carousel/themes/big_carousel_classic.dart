@@ -59,23 +59,24 @@ class BigCarouselClassicState
                       sliderController.animateToPage(
                           (activeIndex - 1).clamp(0, mediaList.length - 1));
                     });
+                    return KeyEventResult.handled;
                   } else if (event.logicalKey ==
                       LogicalKeyboardKey.arrowRight) {
                     setState(() {
                       sliderController
                           .animateToPage((activeIndex + 1) % mediaList.length);
                     });
-                  } else if (event.logicalKey == LogicalKeyboardKey.arrowUp ||
-                      event.logicalKey == LogicalKeyboardKey.arrowDown) {
-                    return KeyEventResult.ignored;
+                    return KeyEventResult.handled;
                   } else if (event.logicalKey == LogicalKeyboardKey.enter ||
                       event.logicalKey == LogicalKeyboardKey.space ||
-                      event.logicalKey == LogicalKeyboardKey.select) {
+                      event.logicalKey == LogicalKeyboardKey.select ||
+                      event.logicalKey == LogicalKeyboardKey.gameButtonA) {
                     navigateToDetailsPage(mediaList[activeIndex],
                         '${mediaList[activeIndex].id}-classic-carousel');
+                    return KeyEventResult.handled;
                   }
                 }
-                return KeyEventResult.handled;
+                return KeyEventResult.ignored;
               },
               scale: 1,
               child: ScrollConfiguration(

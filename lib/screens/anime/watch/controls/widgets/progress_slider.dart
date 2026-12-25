@@ -61,7 +61,11 @@ class _ProgressSliderState extends State<ProgressSlider> {
   @override
   void initState() {
     super.initState();
-    _focusNode = FocusNode(canRequestFocus: false, skipTraversal: true);
+    final isTV = Get.isRegistered<Settings>() && Get.find<Settings>().isTV.value;
+    _focusNode = FocusNode(
+      canRequestFocus: isTV,
+      skipTraversal: !isTV,
+    );
   }
 
   @override

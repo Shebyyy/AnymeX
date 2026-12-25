@@ -148,17 +148,60 @@ class _NovelReaderState extends State<NovelReader>
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    return ShortcutService.maybe?.handle(event, ShortcutScope.novelReader) ??
-        KeyEventResult.ignored;
+    final shortcuts = ShortcutService.maybe;
+    if (shortcuts != null &&
+        ShortcutService.isSupported &&
+        shortcuts.enabled.value) {
+      return shortcuts.handle(event, ShortcutScope.novelReader);
+    }
+    if (event is KeyDownEvent) {
+      final c = controller;
+      final key = event.logicalKey;
+      if (key == LogicalKeyboardKey.arrowRight ||
+          key == LogicalKeyboardKey.mediaTrackNext) {
+        if (c.canGoNext.value) c.goToNextChapter();
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.mediaTrackPrevious) {
+        if (c.canGoPrevious.value) c.goToPreviousChapter();
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.select ||
+          key == LogicalKeyboardKey.enter ||
+          key == LogicalKeyboardKey.gameButtonA ||
+          key == LogicalKeyboardKey.space) {
+        c.toggleControls();
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
-      focusNode: _focusNode,
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: _buildReader(context),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (controller.showChapters.value) {
+          controller.showChapters.value = false;
+          return;
+        }
+        if (controller.showSettings.value) {
+          controller.showSettings.value = false;
+          return;
+        }
+        if (controller.showControls.value) {
+          controller.showControls.value = false;
+          return;
+        }
+        Navigator.of(context).pop();
+      },
+      child: Focus(
+        focusNode: _focusNode,
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: _buildReader(context),
+      ),
     );
   }
 
@@ -240,12 +283,20 @@ class _NovelReaderState extends State<NovelReader>
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(28),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                    filter: (Get.isRegistered<Settings>() &&
+                            Get.find<Settings>().isTV.value)
+                        ? ImageFilter.blur(sigmaX: 0, sigmaY: 0)
+                        : ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           vertical: 8, horizontal: 6),
                       decoration: BoxDecoration(
-                        color: context.colors.surface.opaque(0.7),
+                        color: context.colors.surface.opaque(
+                          (Get.isRegistered<Settings>() &&
+                                  Get.find<Settings>().isTV.value)
+                              ? 0.94
+                              : 0.7,
+                        ),
                         borderRadius: BorderRadius.circular(28),
                         border: Border.all(
                             color: context.colors.onSurface.opaque(0.18)),

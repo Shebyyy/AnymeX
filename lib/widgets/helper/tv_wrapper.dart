@@ -40,78 +40,95 @@ class AnymexOnTap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isTV = Get.find<Settings>().isTV.value;
-    if (isTV) {
-      return FocusableActionDetector(
-        actions: <Type, Action<Intent>>{
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (ActivateIntent intent) => onTap?.call(),
-          ),
-          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-            onInvoke: (ButtonActivateIntent intent) => onTap?.call(),
-          ),
-        },
-        onFocusChange: (bool focused) {
-          if (focused) {
-            Scrollable.ensureVisible(
-              context,
-              alignment: 0.5,
-              duration: animationDuration,
-            );
-          }
-        },
-        child: Builder(
-          builder: (BuildContext context) {
-            final bool isFocused = Focus.of(context).hasFocus;
-            return GestureDetector(
-              onTap: onTap,
-              onTapUp: onTapUp,
-              onTapDown: onTapDown,
-              onTapCancel: onTapCancel,
-              onLongPress: onLongPress,
-              child: AnimatedContainer(
-                duration: animationDuration,
-                transform: Matrix4.identity()..scale(isFocused ? scale : 1.0),
-                padding: EdgeInsets.symmetric(
-                    vertical: isFocused ? (margin ?? 5) : 0),
-                margin: EdgeInsets.only(left: isFocused ? (margin ?? 5) : 0),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: isFocused
-                      ? (bgColor ?? context.colors.secondaryContainer)
-                      : Colors.transparent,
-                  border: Border.all(
-                    color: isFocused
-                        ? (focusedBorderColor ?? context.colors.primary)
-                        : Colors.transparent,
-                    width: borderWidth,
-                    strokeAlign: BorderSide.strokeAlignOutside,
-                  ),
-                ),
-                child: child,
-              ),
-            );
+    final settings = Get.find<Settings>();
+    return Obx(() {
+      final isTV = settings.isTV.value;
+      if (isTV) {
+        return FocusableActionDetector(
+          actions: <Type, Action<Intent>>{
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (ActivateIntent intent) => onTap?.call(),
+            ),
+            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+              onInvoke: (ButtonActivateIntent intent) => onTap?.call(),
+            ),
           },
-        ),
-      );
-    } else {
-      if (inkWell ?? false) {
-        return InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          borderRadius: borderRadius,
-          child: child,
+          shortcuts: const <ShortcutActivator, Intent>{
+            SingleActivator(LogicalKeyboardKey.contextMenu): _ContextMenuIntent(),
+          },
+          onFocusChange: (bool focused) {
+            if (focused) {
+              Scrollable.ensureVisible(
+                context,
+                alignment: 0.5,
+                duration: const Duration(milliseconds: 100),
+              );
+            }
+          },
+          child: Actions(
+            actions: <Type, Action<Intent>>{
+              _ContextMenuIntent: CallbackAction<_ContextMenuIntent>(
+                onInvoke: (_) => onLongPress?.call(),
+              ),
+            },
+            child: Builder(
+              builder: (BuildContext context) {
+                final bool isFocused = Focus.of(context).hasFocus;
+                return GestureDetector(
+                  onTap: onTap,
+                  onTapUp: onTapUp,
+                  onTapDown: onTapDown,
+                  onTapCancel: onTapCancel,
+                  onLongPress: onLongPress,
+                  behavior: HitTestBehavior.opaque,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    transformAlignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..scale(isFocused ? (scale == 1.0 ? 1.03 : scale) : 1.0),
+                    decoration: BoxDecoration(
+                      borderRadius: borderRadius ?? BorderRadius.circular(12),
+                      color: isFocused
+                          ? (bgColor ?? context.colors.secondaryContainer)
+                          : Colors.transparent,
+                      border: Border.all(
+                        color: isFocused
+                            ? (focusedBorderColor ?? context.colors.primary)
+                            : Colors.transparent,
+                        width: borderWidth,
+                        strokeAlign: BorderSide.strokeAlignOutside,
+                      ),
+                    ),
+                    child: child,
+                  ),
+                );
+              },
+            ),
+          ),
         );
       } else {
-        return GestureDetector(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          behavior: HitTestBehavior.opaque,
-          child: child,
-        );
+        if (inkWell ?? false) {
+          return InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            borderRadius: borderRadius,
+            child: child,
+          );
+        } else {
+          return GestureDetector(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            behavior: HitTestBehavior.opaque,
+            child: child,
+          );
+        }
       }
-    }
+    });
   }
+}
+
+class _ContextMenuIntent extends Intent {
+  const _ContextMenuIntent();
 }
 
 class AnymexOnTapAdv extends StatelessWidget {

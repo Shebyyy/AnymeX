@@ -2,12 +2,14 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 class AnymeXSheetRow {
   final String label;
@@ -104,6 +106,50 @@ class AnymeXSheet extends StatefulWidget {
     bool enableDrag = true,
     bool useRootNavigator = true,
   }) {
+    final isTV =
+        Get.isRegistered<Settings>() && Get.find<Settings>().isTV.value;
+    if (isTV) {
+      return showDialog<T>(
+        context: context,
+        barrierDismissible: isDismissible,
+        useRootNavigator: useRootNavigator,
+        barrierColor: Colors.black.withValues(alpha: 0.65),
+        builder: (context) => FocusScope(
+          autofocus: true,
+          child: Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 48, vertical: 32),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 640,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+              ),
+              child: AnymeXSheet(
+                headerIcon: headerIcon,
+                heroTitle: heroTitle,
+                heroSubtitle: heroSubtitle,
+                title: title,
+                message: message,
+                contentWidget: contentWidget,
+                customWidget: customWidget,
+                rows: rows,
+                footerCard: footerCard,
+                primaryButtonText: primaryButtonText,
+                onPrimaryPressed: onPrimaryPressed,
+                isPrimaryLoading: isPrimaryLoading,
+                primaryButtonColor: primaryButtonColor,
+                primaryButtonTextColor: primaryButtonTextColor,
+                disclaimerText: disclaimerText,
+                backgroundColor: backgroundColor,
+                showDragHandle: false,
+                borderRadius: 24.0,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
@@ -230,8 +276,11 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
     final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final isTV =
+        Get.isRegistered<Settings>() && Get.find<Settings>().isTV.value;
     final immediateBlur = UISettingsKeys.immediateBlur.get<bool>(false);
-    final sheetBlurEnabled = UISettingsKeys.sheetBlurEnabled.get<bool>(false);
+    final sheetBlurEnabled =
+        !isTV && UISettingsKeys.sheetBlurEnabled.get<bool>(false);
     final sheetBlurAmount = UISettingsKeys.sheetBlurAmount.get<double>(20.0);
     final enableBlur =
         (immediateBlur || !_isMoving) && sheetBlurEnabled && sheetBlurAmount > 0;
