@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class DynamicBottomSheet extends StatefulWidget {
   final String title;
@@ -338,7 +339,7 @@ class _BottomSheetListItemState extends State<_BottomSheetListItem>
           setState(() => _isHovered = false);
           _hoverController.reverse();
         },
-        child: GestureDetector(
+        child: TvFocusTap(
           onTapDown: (_) => _hoverController.forward(),
           onTapUp: (_) => _hoverController.reverse(),
           onTapCancel: () => _hoverController.reverse(),

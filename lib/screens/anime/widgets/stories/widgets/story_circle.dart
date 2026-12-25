@@ -4,6 +4,7 @@ import 'package:anymex/models/Anilist/story_group.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class StoryCircle extends StatelessWidget {
   final StoryGroup group;
@@ -29,7 +30,7 @@ class StoryCircle extends StatelessWidget {
 
     final displayName = isOwn ? context.l10n.yourStory : group.user.name;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       onLongPress: onLongPress,
       behavior: HitTestBehavior.opaque,

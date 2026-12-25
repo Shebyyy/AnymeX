@@ -4,6 +4,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 bool isFilterDesktop(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= 650;
@@ -37,7 +38,7 @@ class FilterSidePane extends StatelessWidget {
             duration: const Duration(milliseconds: 240),
             curve: Curves.easeOut,
             opacity: isOpen ? 1.0 : 0.0,
-            child: GestureDetector(
+            child: TvFocusTap(
               onTap: onClose,
               behavior: HitTestBehavior.opaque,
               child: Container(

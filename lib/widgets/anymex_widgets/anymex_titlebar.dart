@@ -17,6 +17,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
     hide isar;
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class AnymeXTitleBar {
   static final ValueNotifier<bool> isFullScreen = ValueNotifier(false);
@@ -205,7 +206,7 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
             ? Colors.white.withValues(alpha: 0.22)
             : Colors.black.withValues(alpha: 0.18));
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onPressed,
       behavior: HitTestBehavior.opaque,
       child: Padding(

@@ -22,6 +22,7 @@ import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/screens/downloads/widgets/video_thumbnail_widget.dart';
 import 'package:path/path.dart' as path;
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class WatchOffline extends StatefulWidget {
   const WatchOffline({super.key});
@@ -495,7 +496,7 @@ class _WatchOfflineState extends State<WatchOffline> {
     String poster = searchResult?.cover ?? '';
     Map<String, dynamic> otherData = jsonDecode(searchResult?.author ?? '');
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () async => await controller.onSearchResultTap(searchResult),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -578,7 +579,7 @@ class _WatchOfflineState extends State<WatchOffline> {
   Widget _buildSeasonsTile(ThemeData theme, DetailSeasons season) {
     String title = season.title;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => controller.onSeasonTap(season),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -646,7 +647,7 @@ class _WatchOfflineState extends State<WatchOffline> {
   Widget _buildEpisodesTile(ThemeData theme, DetailEpisode? chapter) {
     String title = chapter?.title ?? 'Unknown Title';
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () async => await controller.onEpisodeTap(chapter),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -712,7 +713,7 @@ class _WatchOfflineState extends State<WatchOffline> {
   }
 
   Widget _buildServerTile(ThemeData theme, h.Video? video) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () async => await controller.downloadVideo(video!),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -1139,7 +1140,7 @@ class _WatchOfflineState extends State<WatchOffline> {
     bool isVideoFile = !isDirectory &&
         controller.watchableExtensions.contains(extension.toLowerCase());
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         if (isDirectory) {
           controller.navigateToFolder(item.path);

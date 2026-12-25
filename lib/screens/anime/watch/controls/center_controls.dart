@@ -7,6 +7,7 @@ import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CenterControls extends StatelessWidget {
   const CenterControls({super.key});
@@ -69,7 +70,7 @@ class CenterControls extends StatelessWidget {
           final isFollow = _isFollowMode();
           return IgnorePointer(
             ignoring: isFollow,
-            child: GestureDetector(
+            child: TvFocusTap(
               onTap: controller.togglePlayPause,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
@@ -142,7 +143,7 @@ class CenterControls extends StatelessWidget {
             ignoring: isFollow,
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
-              child: GestureDetector(
+              child: TvFocusTap(
                 onTap: controller.togglePlayPause,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),

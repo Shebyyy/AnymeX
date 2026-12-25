@@ -27,6 +27,7 @@ import 'package:anymex/widgets/helper/scroll_wrapper.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SettingsServices extends StatefulWidget {
   final int initialTab;
@@ -1049,7 +1050,7 @@ class _SettingsServicesState extends State<SettingsServices> {
                         Expanded(
                           child: MouseRegion(
                             cursor: SystemMouseCursors.click,
-                            child: GestureDetector(
+                            child: TvFocusTap(
                               behavior: HitTestBehavior.opaque,
                               onTap: () => onToggle(item.id),
                               child: Padding(

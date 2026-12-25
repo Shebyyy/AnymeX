@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 enum VisualSource { anilist, livechart, mal }
 
@@ -359,7 +360,7 @@ class _VisualsPopupState extends State<VisualsPopup> {
                         return InteractiveViewer(
                           minScale: 0.5,
                           maxScale: 4.0,
-                          child: GestureDetector(
+                          child: TvFocusTap(
                             onLongPress: () {
                               if (currentList[index].isNotEmpty) {
                                 _saveImage(currentList[index]);
@@ -500,7 +501,7 @@ class _VisualsPopupState extends State<VisualsPopup> {
 
   Widget _buildCircleButton(
       {required IconData icon, required VoidCallback onTap}) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       child: Container(
         width: 50,
@@ -517,7 +518,7 @@ class _VisualsPopupState extends State<VisualsPopup> {
   Widget _buildSourceButton(
       String label, VisualSource source, String iconUrl, Color brandColor) {
     final isSelected = currentSource == source;
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => _switchSource(source),
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 4),

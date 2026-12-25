@@ -21,6 +21,7 @@ import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SettingsTheme extends StatefulWidget {
   const SettingsTheme({super.key});
@@ -1004,7 +1005,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
             );
           }
 
-          return GestureDetector(
+          return TvFocusTap(
             behavior: HitTestBehavior.opaque,
             onTap: () {
               if (index == 0) {

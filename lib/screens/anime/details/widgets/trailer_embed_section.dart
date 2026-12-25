@@ -11,6 +11,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_all/webview_all.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 enum _TrailerViewMode {
   poster,
@@ -374,7 +375,7 @@ class _TrailerEmbedPlayerState extends State<TrailerEmbedPlayer> {
 
   Widget _buildPosterPreview({bool showLoader = false}) {
     final colors = context.colors;
-    return GestureDetector(
+    return TvFocusTap(
       onTap: showLoader ? null : _activatePlayer,
       child: Stack(
         fit: StackFit.expand,

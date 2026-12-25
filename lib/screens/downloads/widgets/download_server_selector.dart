@@ -20,6 +20,7 @@ import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/widgets/non_widgets/torrent_server_overlay.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class DownloadServerSelector extends StatefulWidget {
   final List<Episode> episodes;
@@ -459,7 +460,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                     ),
                                   ),
                                   if (subCount > 0) ...[
-                                    GestureDetector(
+                                    TvFocusTap(
                                       onTap: () =>
                                           _showTracksDialog(context, video, theme),
                                       child: Container(
@@ -491,7 +492,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                     const SizedBox(width: 4),
                                   ],
                                   if (audioCount > 0) ...[
-                                    GestureDetector(
+                                    TvFocusTap(
                                       onTap: () =>
                                           _showTracksDialog(context, video, theme),
                                       child: Container(
@@ -523,7 +524,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                     const SizedBox(width: 4),
                                   ],
                                   if (hasTracksInfo) ...[
-                                    GestureDetector(
+                                    TvFocusTap(
                                       onTap: () =>
                                           _showTracksDialog(context, video, theme),
                                       child: Padding(
@@ -704,7 +705,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                       ),
                     ),
                   ),
-                  GestureDetector(
+                  TvFocusTap(
                     onTap: () => Navigator.pop(context),
                     child: Icon(Icons.close_rounded,
                         color: theme.onSurface.opaque(0.5)),

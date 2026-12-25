@@ -38,6 +38,7 @@ import 'package:get/get.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/screens/profile/user_profile_page.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CommentSection extends StatefulWidget {
   final Media media;
@@ -1149,7 +1150,7 @@ class _CommentSectionState extends State<CommentSection>
     if (depth == 0) {
       return Padding(
         padding: const EdgeInsets.only(left: 46, top: 4),
-        child: GestureDetector(
+        child: TvFocusTap(
           onTap: () {
             HapticFeedback.selectionClick();
             CommentsRepliesSheet.show(
@@ -1240,7 +1241,7 @@ class _CommentSectionState extends State<CommentSection>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Vertical thread connector line with tap-to-collapse
-            GestureDetector(
+            TvFocusTap(
               onTap: () => setState(() => _collapsedThreads.add(comment.id)),
               behavior: HitTestBehavior.opaque,
               child: AnymeXContainer(
@@ -1396,7 +1397,7 @@ class _CommentSectionState extends State<CommentSection>
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
+        TvFocusTap(
           onTap: () {
             final currentUserId =
                 Get.find<ServiceHandler>().profileData.value.id;
@@ -1421,7 +1422,7 @@ class _CommentSectionState extends State<CommentSection>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Flexible(
-                          child: GestureDetector(
+                          child: TvFocusTap(
                             onTap: () => _showUserProfileSheet(context, reply),
                             child: AnymeXText(
                               reply.username,
@@ -1511,7 +1512,7 @@ class _CommentSectionState extends State<CommentSection>
                     Row(
                       children: [
                         if (!isLocked) ...[
-                          GestureDetector(
+                          TvFocusTap(
                             onTap: () {
                               if (!controller.isLoggedIn) {
                                 snackBar(context.l10n.youNeedToBeLoggedIn2);
@@ -1554,7 +1555,7 @@ class _CommentSectionState extends State<CommentSection>
                           colorScheme: colorScheme,
                         ),
                         const SizedBox(width: 8),
-                        GestureDetector(
+                        TvFocusTap(
                           onTap: () => _showCommentContextMenu(context, reply,
                               controller, isOwnComment, canModerate),
                           child: Padding(
@@ -1634,7 +1635,7 @@ class _CommentSectionState extends State<CommentSection>
                           maxLines: null,
                         ),
                         const Spacer(),
-                        GestureDetector(
+                        TvFocusTap(
                           onTap: () {
                             controller.toggleReply(comment.id);
                             replyController.clear();
@@ -1792,7 +1793,7 @@ class _CommentSectionState extends State<CommentSection>
     final commentContent = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
+        TvFocusTap(
           onTap: () => _showUserProfileSheet(context, comment),
           child: _buildCommentAvatar(context, comment,
               size: depth == 0 ? 36.0 : (depth == 1 ? 28.0 : 22.0)),
@@ -1809,7 +1810,7 @@ class _CommentSectionState extends State<CommentSection>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Flexible(
-                          child: GestureDetector(
+                          child: TvFocusTap(
                             onTap: () =>
                                 _showUserProfileSheet(context, comment),
                             child: AnymeXText(
@@ -1917,7 +1918,7 @@ class _CommentSectionState extends State<CommentSection>
                       children: [
                         const Spacer(),
                         if (!effectiveLocked) ...[
-                          GestureDetector(
+                          TvFocusTap(
                             onTap: () {
                               if (!controller.isLoggedIn) {
                                 snackBar(context.l10n.youNeedToBeLoggedIn2);
@@ -1946,7 +1947,7 @@ class _CommentSectionState extends State<CommentSection>
                             final isEditingThis =
                                 controller.activeEditComment.value?.id ==
                                     comment.id;
-                            return GestureDetector(
+                            return TvFocusTap(
                               onTap: () {
                                 HapticFeedback.selectionClick();
                                 if (isEditingThis) {
@@ -1986,7 +1987,7 @@ class _CommentSectionState extends State<CommentSection>
                           colorScheme: colorScheme,
                         ),
                         const SizedBox(width: 10),
-                        GestureDetector(
+                        TvFocusTap(
                           onTap: () => _showCommentContextMenu(context, comment,
                               controller, isOwnComment, canModerate),
                           child: Padding(

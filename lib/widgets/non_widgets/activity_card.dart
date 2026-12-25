@@ -29,6 +29,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ActivityCard extends StatefulWidget {
   final AnilistActivity activity;
@@ -354,7 +355,7 @@ class _ActivityCardState extends State<ActivityCard> {
   Widget _buildLikerTile(BuildContext context, ActivityLiker liker) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: () {
           Navigator.of(context).pop();
           final currentUserId = Get.find<ServiceHandler>().profileData.value.id;
@@ -617,7 +618,7 @@ class _ActivityCardState extends State<ActivityCard> {
                 children: [
                   Row(
                     children: [
-                      GestureDetector(
+                      TvFocusTap(
                         onTap: () {
                           if (activity.authorId != null) {
                             final currentUserId = Get.find<ServiceHandler>().profileData.value.id;
@@ -648,7 +649,7 @@ class _ActivityCardState extends State<ActivityCard> {
                           children: [
                             Row(
                               children: [
-                                GestureDetector(
+                                TvFocusTap(
                                   onTap: () {
                                     if (activity.authorId != null) {
                                       final currentUserId = Get.find<ServiceHandler>().profileData.value.id;
@@ -716,7 +717,7 @@ class _ActivityCardState extends State<ActivityCard> {
 
                   Builder(
                     builder: (context) {
-                      final contentRow = GestureDetector(
+                      final contentRow = TvFocusTap(
                         behavior: HitTestBehavior.opaque,
                         onLongPress: isListActivity && Get.find<AnilistAuth>().isLoggedIn.value
                             ? () => _showListEditor(context, activity)

@@ -18,6 +18,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ActiveDownloads extends StatefulWidget {
   const ActiveDownloads({super.key});
@@ -388,7 +389,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (group.canPauseAny)
-                                  GestureDetector(
+                                  TvFocusTap(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () =>
                                         _toggleGroupPause(group, controller),
@@ -404,7 +405,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                                     ),
                                   )
                                 else if (group.canResumeAny)
-                                  GestureDetector(
+                                  TvFocusTap(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () =>
                                         _toggleGroupPause(group, controller),
@@ -420,7 +421,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                                     ),
                                   ),
                                 const SizedBox(width: 6),
-                                GestureDetector(
+                                TvFocusTap(
                                   behavior: HitTestBehavior.opaque,
                                   onTap: () =>
                                       _cancelGroup(group, controller),
@@ -613,7 +614,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
               const SizedBox(width: 8),
               if (isActive) ...[
                 if (task.isDownloading || task.isQueued)
-                  GestureDetector(
+                  TvFocusTap(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => controller.pauseDownload(task.taskId),
                     child: Container(
@@ -627,7 +628,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                     ),
                   )
                 else if (task.isPaused)
-                  GestureDetector(
+                  TvFocusTap(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => controller.resumeDownload(task.taskId),
                     child: Container(
@@ -641,7 +642,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                     ),
                   ),
                 const SizedBox(width: 6),
-                GestureDetector(
+                TvFocusTap(
                   behavior: HitTestBehavior.opaque,
                   onTap: onCancel,
                   child: Container(
@@ -655,7 +656,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                   ),
                 ),
               ] else
-                GestureDetector(
+                TvFocusTap(
                   behavior: HitTestBehavior.opaque,
                   onTap: onRemove,
                   child: Container(
@@ -744,7 +745,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
               if (!task.isManga &&
                   task.status == DownloadStatus.awaitingServerSelection) ...[
                 const SizedBox(width: 6),
-                GestureDetector(
+                TvFocusTap(
                   onTap: () => _showManualServerSelection(
                       context, task.originalTask!,
                       preloadedServers:
@@ -767,7 +768,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                   (task.errorMessage?.contains('matching quality') ??
                       false)) ...[
                 const SizedBox(width: 6),
-                GestureDetector(
+                TvFocusTap(
                   onTap: () => _showManualServerSelection(
                       context, task.originalTask!),
                   child: Container(

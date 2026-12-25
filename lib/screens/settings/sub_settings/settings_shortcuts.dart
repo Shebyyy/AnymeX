@@ -17,6 +17,7 @@ import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 sealed class _ShortcutPageItem {
   const _ShortcutPageItem();
@@ -273,7 +274,7 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
                 const SizedBox(width: 6),
                 Tooltip(
                   message: l10n.deleteThisShortcut,
-                  child: GestureDetector(
+                  child: TvFocusTap(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => _service.removeBinding(action, b),
                     child: Icon(

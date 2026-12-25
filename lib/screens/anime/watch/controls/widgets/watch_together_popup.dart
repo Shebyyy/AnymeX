@@ -14,6 +14,7 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 /// Watch Party room creation as a player sidebar.
 ///
@@ -309,7 +310,7 @@ class _WatchTogetherPopupContentState
                 overflow: TextOverflow.ellipsis,
                 maxLines: 1,
               ),
-              trailing: GestureDetector(
+              trailing: TvFocusTap(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: shareUrl));
                   successSnackBar(context.l10n.inviteLinkCopied, title: context.l10n.copied);

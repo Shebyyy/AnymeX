@@ -86,7 +86,8 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
   Widget _buildHeaderTitle() {
     return Padding(
       padding: const EdgeInsets.only(left: 20.0, bottom: 2.0),
-      child: AnymeXText(uiLabel(context.l10n, widget.title),
+      child: AnymeXText(
+        uiLabel(context.l10n, widget.title),
         variant: TextVariant.semiBold,
         size: 17,
         color: context.colors.primary,
@@ -112,7 +113,8 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
                   ? Iconsax.book
                   : Icons.movie_filter_rounded),
               const SizedBox(height: 10, width: double.infinity),
-              AnymeXText(widget.type != ItemType.anime
+              AnymeXText(
+                widget.type != ItemType.anime
                     ? context.l10n.whyArentYouReadingYet
                     : context.l10n.timeForBingeSesh,
                 variant: TextVariant.semiBold,
@@ -146,7 +148,8 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
     });
   }
 
-  Widget _buildCarouselItem(CarouselData itemData, bool enableAnimation, int index) {
+  Widget _buildCarouselItem(
+      CarouselData itemData, bool enableAnimation, int index) {
     final tag = '${widget.title}-${itemData.id}-$index-$_instanceId';
 
     final card = enableAnimation
@@ -167,10 +170,10 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
         }
         _navigateToDetailsPage(itemData, tag);
       },
-      child: GestureDetector(
-        onLongPress: () => widget.type == ItemType.novel ? {} : _showPeekPopup(context, itemData, tag),
-        child: card,
-      ),
+      onLongPress: () => widget.type == ItemType.novel
+          ? {}
+          : _showPeekPopup(context, itemData, tag),
+      child: card,
     );
     return KeyedSubtree(
       key: ValueKey(tag),

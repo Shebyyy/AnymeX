@@ -26,6 +26,7 @@ import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SettingsExtensions extends StatefulWidget {
   final Function()? onSave;
@@ -833,7 +834,7 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
   }) {
     bool isPressed = false;
     return StatefulBuilder(
-      builder: (context, setBtnState) => GestureDetector(
+      builder: (context, setBtnState) => TvFocusTap(
         onTapDown: (_) => setBtnState(() => isPressed = true),
         onTapUp: (_) => setBtnState(() => isPressed = false),
         onTapCancel: () => setBtnState(() => isPressed = false),

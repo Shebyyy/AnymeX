@@ -23,6 +23,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/utils/mesh_blur_helper.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/app_directories.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ProgressController extends GetxController {
   var currentStep = ''.obs;
@@ -656,7 +657,7 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                         Row(
                           children: [
                             Expanded(
-                              child: GestureDetector(
+                              child: TvFocusTap(
                                 onTap: () {
                                   setState(() {
                                     blurStyle = 0;
@@ -687,7 +688,7 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: GestureDetector(
+                              child: TvFocusTap(
                                 onTap: () {
                                   setState(() {
                                     blurStyle = 1;

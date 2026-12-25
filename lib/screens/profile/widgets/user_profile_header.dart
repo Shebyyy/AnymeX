@@ -20,6 +20,7 @@ import 'package:anymex/widgets/anymex_widgets/discord_badge_widget.dart';
 import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class UserProfileHeader extends StatefulWidget {
   final Profile user;
@@ -167,7 +168,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       // Avatar
-                      GestureDetector(
+                      TvFocusTap(
                         onTap: () {
                           if (user.avatar?.isNotEmpty == true) {
                             Navigator.of(context, rootNavigator: true).push(
@@ -520,7 +521,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                     setState(() => _isFollowHovered = true),
                                 onExit: (_) =>
                                     setState(() => _isFollowHovered = false),
-                                child: GestureDetector(
+                                child: TvFocusTap(
                                   onTap: widget.followToggling
                                       ? null
                                       : widget.onToggleFollow,

@@ -24,6 +24,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class _PrefOption {
   final String title;
@@ -258,7 +259,7 @@ class _AIRecommendationState extends State<AIRecommendation> {
                 ),
               ),
               const SizedBox(height: 16),
-              GestureDetector(
+              TvFocusTap(
                 onTap: () {
                   final text = textEditingController.text.trim();
                   if (text.isNotEmpty) {

@@ -29,6 +29,7 @@ import 'package:iconsax/iconsax.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 
 import 'package:url_launcher/url_launcher.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 void showCharacterStaffSheet(BuildContext context,
     {required dynamic item, bool isCharacter = true, String? heroTag}) {
@@ -242,7 +243,7 @@ class _CharacterStaffSheetContentState
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          GestureDetector(
+                          TvFocusTap(
                             onTap: () {
                               if (widget.item.image != null &&
                                   widget.item.image!.isNotEmpty) {
@@ -345,7 +346,7 @@ class _CharacterStaffSheetContentState
                                   return const SizedBox.shrink();
                                 }),
                                 const SizedBox(height: 15),
-                                Obx(() => GestureDetector(
+                                Obx(() => TvFocusTap(
                                       onTap: () async {
                                         if (!anilistAuth.isLoggedIn.value) {
                                           snackBar(context.l10n.pleaseLoginToFavorite);
@@ -724,7 +725,7 @@ class _CharacterStaffSheetContentState
                                     final actor = voiceActors[index];
                                     return Padding(
                                       padding: const EdgeInsets.only(right: 15),
-                                      child: GestureDetector(
+                                      child: TvFocusTap(
                                         onTap: () {
                                           showModalBottomSheet(
                                             context: context,
@@ -833,7 +834,7 @@ class _CharacterStaffSheetContentState
                                       variant: TextVariant.bold,
                                       size: 16,
                                     ),
-                                    GestureDetector(
+                                    TvFocusTap(
                                       onTap: () {
                                         if (!anilistAuth.isLoggedIn.value) {
                                           snackBar(context.l10n.pleaseLoginToUseThisFilter);
@@ -1027,7 +1028,7 @@ class _CharacterStaffSheetContentState
 
         return Padding(
           padding: const EdgeInsets.only(right: 15),
-          child: GestureDetector(
+          child: TvFocusTap(
             onTap: () {
               showCharacterStaffSheet(
                 context,
@@ -1122,7 +1123,7 @@ class _CharacterStaffSheetContentState
 
           return SizedBox(
             width: 120,
-            child: GestureDetector(
+            child: TvFocusTap(
               onSecondaryTap: () {
                 final isManga = item.type.toUpperCase() == 'MANGA';
                 MediaPeekPopup.showIfUntracked(
@@ -1387,7 +1388,7 @@ class _SpoilerWidgetState extends State<SpoilerWidget> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         setState(() {
           isRevealed = !isRevealed;

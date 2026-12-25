@@ -17,6 +17,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 enum _StatsSubTab { overview, genres, tags, staff, voiceActors, studios }
 
@@ -93,7 +94,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
               itemBuilder: (context, i) {
                 final tab = visibleTabs[i];
                 final selected = _subTab == tab;
-                return GestureDetector(
+                return TvFocusTap(
                   onTap: () => setState(() => _subTab = tab),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
@@ -349,7 +350,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
   Widget _segmentBtn(String label, bool selected, VoidCallback onTap) {
     final c = context.colors;
     return Expanded(
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
@@ -387,7 +388,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
   Widget _metricPill(String label, _StatMetric metric) {
     final c = context.colors;
     final selected = _metric == metric;
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => setState(() => _metric = metric),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -749,7 +750,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
             ? '★ ${item.meanScore.toStringAsFixed(1)}'
             : '${item.count} titles';
 
-        return GestureDetector(
+        return TvFocusTap(
           onTap: hasTap
               ? () => onTap(item.label, id: item.id, image: item.image)
               : null,

@@ -34,6 +34,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 typedef _BatchOption = ({
   String title,
@@ -388,7 +389,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
       child: Row(
         children: [
           Expanded(
-            child: GestureDetector(
+            child: TvFocusTap(
               behavior: HitTestBehavior.opaque,
               onTap: () => selectedViewTab.value = 0,
               child: AnimatedContainer(
@@ -412,7 +413,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
             ),
           ),
           Expanded(
-            child: GestureDetector(
+            child: TvFocusTap(
               behavior: HitTestBehavior.opaque,
               onTap: () => selectedViewTab.value = 1,
               child: AnimatedContainer(
@@ -1070,7 +1071,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
         ? chapter.title!.trim()
         : 'Chapter $chNum';
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       child: Opacity(
         opacity: data.isRead ? 0.5 : 1.0,
@@ -1175,7 +1176,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
     VoidCallback onTap, {
     Widget? downloadButton,
   }) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       child: Opacity(
         opacity: data.isRead ? 0.5 : 1.0,
@@ -1487,7 +1488,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
               color: colors.primary.opaque(0.7),
             );
           case DownloadItemStatus.failed:
-            return GestureDetector(
+            return TvFocusTap(
               onTap: () {
                 if (state.errorMessage != null &&
                     state.errorMessage!.isNotEmpty) {
@@ -1510,7 +1511,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
               ),
             );
           case DownloadItemStatus.notDownloaded:
-            return GestureDetector(
+            return TvFocusTap(
               onTap: () => _startMangaDownload(context, [chapter]),
               child: Icon(
                 Icons.download_for_offline_outlined,

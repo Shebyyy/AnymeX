@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/services/commentum_service.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SocialTab extends StatefulWidget {
   final int userId;
@@ -268,7 +269,7 @@ class SocialTabState extends State<SocialTab> {
               children: list.map((user) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: GestureDetector(
+                  child: TvFocusTap(
                     onTap: () {
                       final currentUserId =
                           Get.find<ServiceHandler>().profileData.value.id;
@@ -390,7 +391,7 @@ class SocialTabState extends State<SocialTab> {
                   itemCount: list.length,
                   itemBuilder: (context, index) {
                     final user = list[index];
-                    return GestureDetector(
+                    return TvFocusTap(
                       onTap: () {
                         final currentUserId =
                             Get.find<ServiceHandler>().profileData.value.id;

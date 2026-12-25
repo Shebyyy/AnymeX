@@ -5,6 +5,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 OverlayEntry? _currentBanner;
 
@@ -200,7 +201,7 @@ class _InAppBannerWidgetState extends State<_InAppBannerWidget>
                       key: const ValueKey('in_app_notification_banner'),
                       direction: DismissDirection.up,
                       onDismissed: (_) => widget.onDismiss(),
-                      child: GestureDetector(
+                      child: TvFocusTap(
                         onTap: widget.onTap,
                         behavior: HitTestBehavior.opaque,
                         child: AnymeXContainer(

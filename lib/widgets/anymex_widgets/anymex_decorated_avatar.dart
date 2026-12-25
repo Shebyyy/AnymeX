@@ -4,6 +4,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class AnymeXDecoratedAvatar extends StatelessWidget {
   final String? avatarUrl;
@@ -159,7 +160,7 @@ class AnymeXDecoratedAvatar extends StatelessWidget {
     }
 
     if (onTap != null) {
-      return GestureDetector(onTap: onTap, child: content);
+      return TvFocusTap(onTap: onTap, child: content);
     }
 
     return content;

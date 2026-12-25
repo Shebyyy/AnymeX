@@ -336,7 +336,8 @@ class Header extends StatelessWidget {
                         fontSize: 18,
                         spans: [
                           AnymeXTextSpan(
-                              text: context.l10n.hey, variant: TextVariant.bold),
+                              text: context.l10n.hey,
+                              variant: TextVariant.bold),
                           AnymeXTextSpan(
                               text:
                                   '${serviceHandler.isLoggedIn.value ? serviceHandler.profileData.value.name : context.l10n.guest}',
@@ -385,15 +386,13 @@ class Header extends StatelessWidget {
       onTap: () {
         return SettingsSheet.show(context);
       },
-      child: GestureDetector(
         onLongPress: () {
           if (profileData.isLoggedIn.value) {
             navigate(() => const ProfilePage());
           }
         },
         child: Obx(() {
-          final count =
-              Get.find<SourceController>().extensionUpdatesCount.value;
+        final count = Get.find<SourceController>().extensionUpdatesCount.value;
           final avatar = CircleAvatar(
             radius: 24,
             backgroundColor: context.colors.secondaryContainer.opaque(0.50),
@@ -423,7 +422,6 @@ class Header extends StatelessWidget {
           }
           return avatar;
         }),
-      ),
     );
   }
 }

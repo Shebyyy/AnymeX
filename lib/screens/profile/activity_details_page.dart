@@ -15,6 +15,7 @@ import 'package:anymex/widgets/non_widgets/activity_composer_sheet.dart';
 import 'package:anymex/screens/profile/widgets/profile_common.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 Future<void> showActivityDetailsSheet(
     BuildContext context, AnilistActivity activity) {
@@ -347,7 +348,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
+          TvFocusTap(
             onTap: () {
               if (reply.authorId != null) {
                 Navigator.pop(context);
@@ -375,7 +376,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    GestureDetector(
+                    TvFocusTap(
                       onTap: () {
                         if (reply.authorId != null) {
                           Navigator.pop(context);
@@ -607,7 +608,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
   Widget _buildLikerTile(BuildContext context, ActivityLiker liker) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: () {
           Navigator.of(context).pop();
           final currentUserId = Get.find<ServiceHandler>().profileData.value.id;

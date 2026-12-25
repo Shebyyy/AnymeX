@@ -7,6 +7,7 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ProfileInfo extends StatelessWidget {
   final String username;
@@ -33,7 +34,7 @@ class ProfileInfo extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        GestureDetector(
+        TvFocusTap(
           onLongPress: () {
             Clipboard.setData(ClipboardData(text: version));
             snackBar(context.l10n.versionCopied);
@@ -118,7 +119,7 @@ class ProfileSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          GestureDetector(
+          TvFocusTap(
             onLongPress: () {
               Clipboard.setData(ClipboardData(text: version));
               snackBar(context.l10n.versionCopied);

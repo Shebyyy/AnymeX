@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class IosLegacyPlayerControlTheme extends PlayerControlTheme {
   IosLegacyPlayerControlTheme();
@@ -197,7 +198,9 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
                     icon: isDesktop
                         ? CupertinoIcons.gobackward_30
                         : CupertinoIcons.gobackward_15,
-                    tooltip: isDesktop ? context.l10n.replay30s : context.l10n.replay,
+                    tooltip: isDesktop
+                        ? context.l10n.replay30s
+                        : context.l10n.replay,
                     onPressed: () {
                       final currentPos = controller.currentPosition.value;
                       final seekBy = Duration(
@@ -221,7 +224,9 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
                     icon: isDesktop
                         ? CupertinoIcons.goforward_30
                         : CupertinoIcons.goforward_15,
-                    tooltip: isDesktop ? context.l10n.forward30s : context.l10n.forward,
+                    tooltip: isDesktop
+                        ? context.l10n.forward30s
+                        : context.l10n.forward,
                     onPressed: () {
                       final currentPos = controller.currentPosition.value;
                       final duration = controller.episodeDuration.value;
@@ -470,7 +475,9 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
               ? Icons.screen_lock_rotation_rounded
               : Icons.screen_rotation_rounded,
           onPressed: controller.toggleOrientation,
-          tooltip: isLocked ? context.l10n.unlockOrientation : context.l10n.lockOrientation,
+          tooltip: isLocked
+              ? context.l10n.unlockOrientation
+              : context.l10n.lockOrientation,
           compact: true,
         );
       }),
@@ -496,9 +503,8 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
           clipBehavior: Clip.none,
           children: [
             ControlButton(
-              icon: inRoom
-                  ? Icons.people_rounded
-                  : Icons.people_outline_rounded,
+              icon:
+                  inRoom ? Icons.people_rounded : Icons.people_outline_rounded,
               onPressed: () {
                 if (inRoom) {
                   watchium.isPartyPaneOpened.value =
@@ -724,14 +730,16 @@ class _IosLegacyGlassIconButton extends StatelessWidget {
                       ? const Color(0x551C2026)
                       : const Color(0x221C2026),
                   border: Border.all(
-                    color: Colors.white.withOpacity(effectiveEnabled ? 0.18 : 0.08),
+                    color: Colors.white
+                        .withOpacity(effectiveEnabled ? 0.18 : 0.08),
                     width: 1.0,
                   ),
                 ),
                 child: Icon(
                   icon,
                   size: size * 0.48,
-                  color: Colors.white.withOpacity(effectiveEnabled ? 0.95 : 0.35),
+                  color:
+                      Colors.white.withOpacity(effectiveEnabled ? 0.95 : 0.35),
                 ),
               ),
             ),
@@ -956,7 +964,13 @@ class _IosLegacyUnlockButtonState extends State<_IosLegacyUnlockButton>
 
     return Padding(
       padding: EdgeInsets.only(right: isDesktop ? 32 : 16),
-      child: GestureDetector(
+      child: TvFocusTap(
+        onActivate: () {
+          if (_controller.status != AnimationStatus.forward &&
+              _controller.status != AnimationStatus.completed) {
+            _controller.forward();
+          }
+        },
         onTapDown: (_) => _controller.forward(),
         onTapUp: (_) {
           if (_controller.status != AnimationStatus.completed) {
@@ -1003,7 +1017,8 @@ class _IosLegacyUnlockButtonState extends State<_IosLegacyUnlockButton>
                     },
                   ),
                   const SizedBox(width: 10),
-                  AnymeXText(context.l10n.holdToUnlock,
+                  AnymeXText(
+                    context.l10n.holdToUnlock,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,

@@ -231,6 +231,7 @@ class CustomTile extends StatelessWidget {
         child: AnymexOnTap(
           onTap: onTap,
           child: InkWell(
+            canRequestFocus: false,
             onTap: onTap,
             borderRadius: BorderRadius.circular(12),
             child: Padding(

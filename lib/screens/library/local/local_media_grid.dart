@@ -15,6 +15,7 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     show ItemType;
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class LocalMediaGrid extends StatelessWidget {
   final List<OfflineMedia> entries;
@@ -95,7 +96,7 @@ class LocalMediaGrid extends StatelessWidget {
     );
     final tag = '${entry.mediaId}-$tagPrefix-${type.name}';
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => _openEntry(entry),
       onLongPress: () => _confirmDelete(context, entry),
       child: MediaCardGate(

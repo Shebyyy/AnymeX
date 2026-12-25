@@ -24,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class MediaHeader extends StatelessWidget {
   const MediaHeader({
@@ -275,7 +276,7 @@ class MediaHeader extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    GestureDetector(
+                    TvFocusTap(
                       onTap: () {
                         final isLocal = data != null &&
                             (LocalLibraryPaths.isLocalMediaId(data!.id) ||
@@ -578,7 +579,7 @@ class _ExpandableTitleState extends State<_ExpandableTitle> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _expanded = !_expanded),
       onLongPress: widget.onLongPress,

@@ -23,6 +23,7 @@ import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CommunityRecommendationsPage extends StatefulWidget {
   final ItemType type;
@@ -447,7 +448,7 @@ class _SeeAllCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Expanded(
-          child: GestureDetector(
+          child: TvFocusTap(
             onTap: _navigateToDetails,
             onLongPress: () => _showPeekPopup(context),
             child: Stack(
@@ -523,7 +524,7 @@ class _AuthorBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: _navigateToAuthor,
       onLongPress: userProfile != null ? _navigateToUserRecs : null,
       behavior: HitTestBehavior.opaque,
@@ -890,7 +891,7 @@ class _SeeAllListTile extends StatelessWidget {
     final avatarUrl = item.avatarFor(serviceType);
     final colors = Theme.of(context).colorScheme;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: _navigateToDetails,
       onLongPress: () => _showPeekPopup(context),
       child: Container(
@@ -943,7 +944,7 @@ class _SeeAllListTile extends StatelessWidget {
                     ],
                     if (author != null && author.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      GestureDetector(
+                      TvFocusTap(
                         onTap: _navigateToAuthor,
                         onLongPress: item.firstReason?.user != null
                             ? _navigateToUserRecs
@@ -973,7 +974,7 @@ class _SeeAllListTile extends StatelessWidget {
                     ],
                     if (item.hasMultipleReasons) ...[
                       const SizedBox(height: 6),
-                      GestureDetector(
+                      TvFocusTap(
                         onTap: () => ReasonsSheet.show(
                           context,
                           item: item,

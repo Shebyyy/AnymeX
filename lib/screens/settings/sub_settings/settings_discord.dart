@@ -14,6 +14,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SettingsDiscord extends StatefulWidget {
   const SettingsDiscord({super.key});
@@ -326,7 +327,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
               ),
             ),
             if (!isDesktop && isLoggedIn)
-              GestureDetector(
+              TvFocusTap(
                 onTap: () => _showLogoutDialog(context, rpc),
                 child: Container(
                   padding: const EdgeInsets.all(10),
@@ -342,7 +343,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ),
               ),
             if (!isDesktop && !isLoggedIn)
-              GestureDetector(
+              TvFocusTap(
                 onTap: () => context.showDiscordLogin(
                   (token) => rpc.onLoginSuccess(token),
                 ),

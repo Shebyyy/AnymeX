@@ -40,6 +40,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CompatibilityResultPage extends StatefulWidget {
   final CompatibilityController controller;
@@ -547,7 +548,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
     final isSelected = _selectedTab == tabIndex;
 
     return Expanded(
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: () {
           if (!isSelected) {
             HapticFeedback.selectionClick();
@@ -1128,7 +1129,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
         .firstOrNull;
     final commonMedia = card.commonMediaItems;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         HapticFeedback.lightImpact();
         final label = card.title.trim();
@@ -1452,7 +1453,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
                       serviceType: ServicesType.anilist,
                     );
 
-                    return GestureDetector(
+                    return TvFocusTap(
                       onSecondaryTap: () {
                         MediaPeekPopup.showIfUntracked(
                           context,
@@ -1656,7 +1657,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
     return Container(
       width: 104,
       margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-      child: GestureDetector(
+      child: TvFocusTap(
         onSecondaryTap: () {
           MediaPeekPopup.showIfUntracked(
             context,
@@ -1776,7 +1777,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
 
               return Padding(
                 padding: const EdgeInsets.only(right: 14),
-                child: GestureDetector(
+                child: TvFocusTap(
                   onTap: () {
                     HapticFeedback.lightImpact();
                     if (card.mediaId != null && card.mediaId!.isNotEmpty) {
@@ -1925,7 +1926,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
                 .where((r) => r.label.toLowerCase().contains('mean'))
                 .firstOrNull;
 
-            return GestureDetector(
+            return TvFocusTap(
               onTap: () {
                 HapticFeedback.lightImpact();
                 if (studioId > 0) {
@@ -2097,7 +2098,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
     return Container(
       width: 78,
       margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: () {
           HapticFeedback.lightImpact();
           if (id != null && id.isNotEmpty) {
@@ -2455,7 +2456,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
 
   Widget _buildSocialUserChip(BuildContext context, SocialUser user) {
     final c = context.colors;
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         HapticFeedback.lightImpact();
         navigate(() => UserProfilePage(userId: user.id));

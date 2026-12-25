@@ -23,6 +23,7 @@ import 'package:get/get.dart';
 import 'package:html/parser.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 extension StringExtensions on String {
   String get getUrlWithoutDomain {
@@ -68,7 +69,7 @@ Future<void> snackString(
 
     try {
       final snackBar = SnackBar(
-        content: GestureDetector(
+        content: TvFocusTap(
           onTap: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
           child: AnymeXText(
             s,

@@ -13,6 +13,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 String sourceTypeName(Source source) {
   if (source.managerId != null && source.managerId!.isNotEmpty) {
@@ -931,7 +932,7 @@ class _LangSubPicker extends StatelessWidget {
               itemBuilder: (ctx, i) {
                 final lang = langs[i];
                 final isActive = lang.id == activeSource.id;
-                return GestureDetector(
+                return TvFocusTap(
                   onTap: () => onSubSelected(lang),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),

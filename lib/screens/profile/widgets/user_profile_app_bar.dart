@@ -20,6 +20,7 @@ import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class UserProfileAppBar extends StatefulWidget {
   final Profile user;
@@ -295,7 +296,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    GestureDetector(
+                    TvFocusTap(
                       onTap: () {
                         if (avatarUrl.isNotEmpty) {
                           Navigator.of(context, rootNavigator: true).push(
@@ -351,7 +352,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                 ),
                               );
 
-                              final followChip = GestureDetector(
+                              final followChip = TvFocusTap(
                                 onTap: widget.followToggling
                                     ? null
                                     : widget.onToggleFollow,
@@ -493,7 +494,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                 ),
                               ),
                               if (widget.userPoints != null)
-                                GestureDetector(
+                                TvFocusTap(
                                   onTap: () => LeaderboardSheet.show(context),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(

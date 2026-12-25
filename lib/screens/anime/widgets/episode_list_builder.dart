@@ -44,6 +44,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 typedef _BatchOption = ({
   String title,
@@ -938,7 +939,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       child: Row(
         children: [
           Expanded(
-            child: GestureDetector(
+            child: TvFocusTap(
               behavior: HitTestBehavior.opaque,
               onTap: () => selectedViewTab.value = 0,
               child: AnimatedContainer(
@@ -962,7 +963,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
             ),
           ),
           Expanded(
-            child: GestureDetector(
+            child: TvFocusTap(
               behavior: HitTestBehavior.opaque,
               onTap: () => selectedViewTab.value = 1,
               child: AnimatedContainer(
@@ -1894,7 +1895,7 @@ class ContinueEpisodeButton extends StatelessWidget {
                 ),
               ),
               Positioned.fill(
-                child: GestureDetector(
+                child: TvFocusTap(
                   onTap: onPressed,
                   child: Center(
                     child: SizedBox(

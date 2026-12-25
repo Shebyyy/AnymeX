@@ -230,8 +230,8 @@ class LogcatPanelState extends State<LogcatPanel> {
       _toast(context.l10n.logcatBufferCleared);
       await reload();
     } else {
-      _toast(context.l10n
-          .logcatClearFailed(res['error'] ?? 'permission denied'));
+      _toast(
+          context.l10n.logcatClearFailed(res['error'] ?? 'permission denied'));
     }
   }
 
@@ -547,8 +547,7 @@ class LogcatPanelState extends State<LogcatPanel> {
               )
             : ListView.builder(
                 controller: _scrollController,
-                padding:
-                    EdgeInsets.fromLTRB(0, widget.topPadding + 4, 0, 30),
+                padding: EdgeInsets.fromLTRB(0, widget.topPadding + 4, 0, 30),
                 itemCount: entries.length,
                 itemBuilder: (context, index) =>
                     _buildEntryTile(entries[index], theme, index),

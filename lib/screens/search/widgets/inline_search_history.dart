@@ -8,6 +8,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class InlineSearchHistory extends StatelessWidget {
   final RxList<String> searchTerms;
@@ -70,7 +71,7 @@ class InlineSearchHistory extends StatelessWidget {
               size: 16,
               color: colors.onSurface,
             ),
-            GestureDetector(
+            TvFocusTap(
               onTap: _clearAllHistory,
               child: Container(
                 padding:
@@ -123,7 +124,7 @@ class InlineSearchHistory extends StatelessWidget {
       showChevron: false,
       onTap: () => onTermSelected(term),
       onLongPress: () => _deleteTerm(term),
-      trailing: GestureDetector(
+      trailing: TvFocusTap(
         onTap: () => _deleteTerm(term),
         behavior: HitTestBehavior.opaque,
         child: Padding(

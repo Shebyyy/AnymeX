@@ -10,6 +10,7 @@ import 'package:anymex/widgets/common/source_selector.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex_extension_runtime_bridge/Services/CloudStream/CloudStreamSourceMethods.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class UnifiedSourceSection extends StatelessWidget {
   final Media media;
@@ -119,7 +120,7 @@ class UnifiedSourceSection extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          GestureDetector(
+          TvFocusTap(
             behavior: HitTestBehavior.opaque,
             onTap: () {
               showWrongTitleModal(

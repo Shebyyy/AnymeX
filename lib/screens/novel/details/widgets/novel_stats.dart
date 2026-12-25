@@ -9,6 +9,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter_html/flutter_html.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class NovelStats extends StatelessWidget {
   final Media data;
@@ -246,7 +247,7 @@ class _CollapsibleBoxState extends State<_CollapsibleBox>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: _handleTap,
       child: Container(
         padding: widget.padding,

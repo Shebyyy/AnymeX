@@ -52,6 +52,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:anymex/widgets/common/sliver_slide_fade_transition.dart';
 import 'package:anymex/l10n/ui_labels.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class MediaDetailsPage extends StatefulWidget {
   final Media media;
@@ -1484,7 +1485,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: GestureDetector(
+          child: TvFocusTap(
             onTap: onTap,
             behavior: HitTestBehavior.opaque,
             child: AnimatedContainer(

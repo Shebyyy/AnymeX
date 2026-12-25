@@ -7,6 +7,7 @@ import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_data.da
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 enum MediaEntryTileTheme {
   expressive,
@@ -366,7 +367,8 @@ Widget _buildExpressiveTile(
                                 : '${data.isAnime ? 'Episode' : 'Chapter'} ${data.numberLabel}',
                             size: 15,
                             variant: TextVariant.bold,
-                            maxLines: mode == MediaEntryTileMode.minimal ? 1 : 2,
+                            maxLines:
+                                mode == MediaEntryTileMode.minimal ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                           if (showDesc) ...[
@@ -726,7 +728,7 @@ Widget _buildGridTile(
   return Opacity(
     opacity: data.isCompleted && !data.isCurrent ? 0.6 : 1.0,
     child: Center(
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: data.onTap,
         onLongPress: data.onLongPress,
         child: SizedBox(
@@ -945,7 +947,8 @@ class _HorizontalTicketClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final outer = Path()
-      ..addRRect(borderRadius.toRRect(Rect.fromLTWH(0, 0, size.width, size.height)));
+      ..addRRect(
+          borderRadius.toRRect(Rect.fromLTWH(0, 0, size.width, size.height)));
     final notches = Path()
       ..addOval(Rect.fromCircle(center: Offset(seamX, 0), radius: notchRadius))
       ..addOval(Rect.fromCircle(

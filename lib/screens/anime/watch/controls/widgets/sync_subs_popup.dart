@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SyncSubsPopup extends StatelessWidget {
   final PlayerController controller;
@@ -159,7 +160,7 @@ class _SyncSubsContentState extends State<_SyncSubsContent> {
 
   Widget _buildDelayChip(
       ColorScheme cs, ThemeData theme, String label, VoidCallback onTap) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -180,7 +181,7 @@ class _SyncSubsContentState extends State<_SyncSubsContent> {
   }
 
   Widget _buildResetChip(ColorScheme cs, ThemeData theme) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => widget.controller.setSubtitleDelay(Duration.zero),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

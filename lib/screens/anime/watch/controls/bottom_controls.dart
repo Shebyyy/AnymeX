@@ -9,6 +9,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class BottomControls extends StatelessWidget {
   const BottomControls({super.key});
@@ -354,7 +355,7 @@ class BottomControls extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                GestureDetector(
+                TvFocusTap(
                   behavior: HitTestBehavior.opaque,
                   onTap: controller.toggleTimestampMode,
                   child: Container(
@@ -451,7 +452,7 @@ class BottomControls extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  GestureDetector(
+                  TvFocusTap(
                     behavior: HitTestBehavior.opaque,
                     onTap: controller.toggleTimestampMode,
                     child: Container(

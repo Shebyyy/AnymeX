@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class WatchiumPage extends StatefulWidget {
   const WatchiumPage({super.key});
@@ -629,7 +630,7 @@ class _WatchiumPageState extends State<WatchiumPage> {
               color: cs.outline.opaque(0.08, iReallyMeanIt: true),
             ),
           ),
-          GestureDetector(
+          TvFocusTap(
             onTap: () {
               if (!_codeFocusNode.hasFocus) _codeFocusNode.requestFocus();
             },

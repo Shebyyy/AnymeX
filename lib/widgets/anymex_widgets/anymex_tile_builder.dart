@@ -5,6 +5,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class AnymeXTileBuilder<T> extends StatelessWidget {
   final List<T> items;
@@ -153,7 +154,7 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
 
         return MouseRegion(
           cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-          child: GestureDetector(
+          child: TvFocusTap(
             behavior: HitTestBehavior.opaque,
             onTap: enabled ? () => onItemPressed(item) : null,
             child: AnimatedContainer(

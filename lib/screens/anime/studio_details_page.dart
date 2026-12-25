@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 void showStudioDetailsSheet(
     BuildContext context, int studioId, String studioName,
@@ -161,7 +162,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                           isMarquee: true,
                         ),
                       ),
-                      Obx(() => GestureDetector(
+                      Obx(() => TvFocusTap(
                             onTap: () async {
                               if (!anilistAuth.isLoggedIn.value) {
                                 snackBar(context.l10n.pleaseLoginToFavorite);
@@ -296,7 +297,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
             padding: const EdgeInsets.symmetric(horizontal: 20.0),
             child: Align(
               alignment: Alignment.centerRight,
-              child: GestureDetector(
+              child: TvFocusTap(
                 onTap: () {
                   if (!anilistAuth.isLoggedIn.value) {
                     snackBar(context.l10n.pleaseLoginToUseThisFilter);
@@ -407,7 +408,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
 
     return SizedBox(
       width: 120,
-      child: GestureDetector(
+      child: TvFocusTap(
         onSecondaryTap: () {
           MediaPeekPopup.showIfUntracked(
             context,

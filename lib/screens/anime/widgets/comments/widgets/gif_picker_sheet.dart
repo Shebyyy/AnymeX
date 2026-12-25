@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class GifPickerSheet extends StatefulWidget {
   final Function(String gifUrl) onGifSelected;
@@ -566,7 +567,7 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
                                 final url = gif['url'] ?? '';
                                 final preview = gif['preview'] ?? url;
 
-                                return GestureDetector(
+                                return TvFocusTap(
                                   onTap: () => _selectGif(url),
                                   child: AnymeXImage(
                                     imageUrl: preview,

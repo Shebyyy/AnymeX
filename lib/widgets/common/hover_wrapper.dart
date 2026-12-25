@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ModernHoverWrapper extends StatefulWidget {
   final Widget child;
@@ -45,7 +46,7 @@ class _ModernHoverWrapperState extends State<ModernHoverWrapper> {
     return MouseRegion(
       onEnter: (_) => _onHover(true),
       onExit: (_) => _onHover(false),
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: widget.animationDuration,

@@ -19,6 +19,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ChapterSliverSection extends StatefulWidget {
   final NovelDetailsController controller;
@@ -341,7 +342,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                GestureDetector(
+                TvFocusTap(
                   onTap: () {
                     showWrongTitleModal(
                       context,

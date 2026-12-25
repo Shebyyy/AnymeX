@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'extension_test_controller.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ExtensionTestPage extends StatefulWidget {
   const ExtensionTestPage({super.key});
@@ -192,7 +193,7 @@ class _ExtensionTestPageState extends State<ExtensionTestPage> {
                       names.every(
                         (n) => controller.selectedExtensions.contains(n),
                       );
-              return GestureDetector(
+              return TvFocusTap(
                 onTap: () => controller.toggleSelectAll(names),
                 child: Container(
                   padding:

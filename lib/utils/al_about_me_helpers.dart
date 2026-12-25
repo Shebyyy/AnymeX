@@ -8,6 +8,7 @@ import 'package:webview_all/webview_all.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class AnilistSpoilerWidget extends StatefulWidget {
   final Widget child;
@@ -160,7 +161,7 @@ class _AnilistYouTubePlayerState extends State<AnilistYouTubePlayer> {
   }
 
   Widget _buildThumbnail() {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         if (Platform.isAndroid || Platform.isIOS) {
           setState(() => _isPlaying = true);
@@ -239,7 +240,7 @@ class AnilistExternalTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () =>
           launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
       child: Container(

@@ -26,6 +26,7 @@ import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:intl/intl.dart';
 import 'package:anymex/utils/number_extensions.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class UserStatsPage extends StatefulWidget {
   const UserStatsPage({super.key});
@@ -754,7 +755,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                                             color: context.colors.onSurface,
                                           ),
                                           triggerMode: TooltipTriggerMode.tap,
-                                          child: GestureDetector(
+                                          child: TvFocusTap(
                                             onTap: isFuture
                                                 ? null
                                                 : () {

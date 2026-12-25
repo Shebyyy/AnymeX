@@ -12,6 +12,7 @@ import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ReasonsSheet extends StatefulWidget {
   final CommunityMedia item;
@@ -572,7 +573,7 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GestureDetector(
+                    TvFocusTap(
                       onTap: hasValidProfile ? navigateProfile : null,
                       onLongPress: reason.user != null ? navigateUserRecs : null,
                       child: Row(

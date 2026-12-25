@@ -5,12 +5,13 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-class AnymexOnTap extends StatelessWidget {
+class AnymexOnTap extends StatefulWidget {
   final VoidCallback? onTap;
   final GestureLongPressCallback? onLongPress;
   final GestureTapUpCallback? onTapUp;
   final GestureTapDownCallback? onTapDown;
   final GestureTapCancelCallback? onTapCancel;
+  final GestureTapCallback? onSecondaryTap;
   final Widget child;
   final double scale;
   final Duration animationDuration;
@@ -35,9 +36,23 @@ class AnymexOnTap extends StatelessWidget {
     this.onTapUp,
     this.onTapDown,
     this.onTapCancel,
+    this.onSecondaryTap,
     this.onLongPress,
     this.borderRadius,
   });
+
+  @override
+  State<AnymexOnTap> createState() => _AnymexOnTapState();
+}
+
+class _AnymexOnTapState extends State<AnymexOnTap> {
+  final FocusNode _focusNode = FocusNode(debugLabel: 'AnymexOnTap');
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,14 +60,33 @@ class AnymexOnTap extends StatelessWidget {
     return Obx(() {
       final isTV = settings.isTV.value;
       if (isTV) {
+        final hasPointerHandler = widget.onTapUp != null ||
+            widget.onTapDown != null ||
+            widget.onTapCancel != null ||
+            widget.onSecondaryTap != null;
+        if (widget.onTap == null && widget.onLongPress == null) {
+          if (!hasPointerHandler) return widget.child;
+          return GestureDetector(
+            onTapUp: widget.onTapUp,
+            onTapDown: widget.onTapDown,
+            onTapCancel: widget.onTapCancel,
+            onSecondaryTap: widget.onSecondaryTap,
+            behavior: HitTestBehavior.opaque,
+            child: widget.child,
+          );
+        }
         return TvSelfHighlight(
+          focusNode: _focusNode,
           child: FocusableActionDetector(
+            focusNode: _focusNode,
             actions: <Type, Action<Intent>>{
               ActivateIntent: CallbackAction<ActivateIntent>(
-                onInvoke: (ActivateIntent intent) => onTap?.call(),
+                onInvoke: (ActivateIntent intent) =>
+                    (widget.onTap ?? widget.onLongPress)?.call(),
               ),
               ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-                onInvoke: (ButtonActivateIntent intent) => onTap?.call(),
+                onInvoke: (ButtonActivateIntent intent) =>
+                    (widget.onTap ?? widget.onLongPress)?.call(),
               ),
             },
             shortcuts: const <ShortcutActivator, Intent>{
@@ -60,7 +94,7 @@ class AnymexOnTap extends StatelessWidget {
                   _ContextMenuIntent(),
             },
             onFocusChange: (bool focused) {
-              if (focused) {
+              if (focused && _focusNode.hasPrimaryFocus) {
                 Scrollable.ensureVisible(
                   context,
                   alignment: 0.5,
@@ -71,39 +105,44 @@ class AnymexOnTap extends StatelessWidget {
             child: Actions(
               actions: <Type, Action<Intent>>{
                 _ContextMenuIntent: CallbackAction<_ContextMenuIntent>(
-                  onInvoke: (_) => onLongPress?.call(),
+                  onInvoke: (_) => widget.onLongPress?.call(),
                 ),
               },
               child: Builder(
                 builder: (BuildContext context) {
-                  final bool isFocused = Focus.of(context).hasFocus;
+                  final bool isFocused = Focus.of(context).hasPrimaryFocus;
                   return GestureDetector(
-                    onTap: onTap,
-                    onTapUp: onTapUp,
-                    onTapDown: onTapDown,
-                    onTapCancel: onTapCancel,
-                    onLongPress: onLongPress,
+                    onTap: widget.onTap,
+                    onTapUp: widget.onTapUp,
+                    onTapDown: widget.onTapDown,
+                    onTapCancel: widget.onTapCancel,
+                    onSecondaryTap: widget.onSecondaryTap,
+                    onLongPress: widget.onLongPress,
                     behavior: HitTestBehavior.opaque,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 120),
                       transformAlignment: Alignment.center,
                       transform: Matrix4.identity()
-                        ..scale(
-                            isFocused ? (scale == 1.0 ? 1.03 : scale) : 1.0),
+                        ..scale(isFocused
+                            ? (widget.scale == 1.0 ? 1.03 : widget.scale)
+                            : 1.0),
                       decoration: BoxDecoration(
-                        borderRadius: borderRadius ?? BorderRadius.circular(12),
+                        borderRadius:
+                            widget.borderRadius ?? BorderRadius.circular(12),
                         color: isFocused
-                            ? (bgColor ?? context.colors.secondaryContainer)
+                            ? (widget.bgColor ??
+                                context.colors.secondaryContainer)
                             : Colors.transparent,
                         border: Border.all(
                           color: isFocused
-                              ? (focusedBorderColor ?? context.colors.primary)
+                              ? (widget.focusedBorderColor ??
+                                  context.colors.primary)
                               : Colors.transparent,
-                          width: borderWidth,
+                          width: widget.borderWidth,
                           strokeAlign: BorderSide.strokeAlignOutside,
                         ),
                       ),
-                      child: child,
+                      child: widget.child,
                     ),
                   );
                 },
@@ -112,19 +151,20 @@ class AnymexOnTap extends StatelessWidget {
           ),
         );
       } else {
-        if (inkWell ?? false) {
+        if (widget.inkWell ?? false) {
           return InkWell(
-            onTap: onTap,
-            onLongPress: onLongPress,
-            borderRadius: borderRadius,
-            child: child,
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
+            borderRadius: widget.borderRadius,
+            child: widget.child,
           );
         } else {
           return GestureDetector(
-            onTap: onTap,
-            onLongPress: onLongPress,
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
+            onSecondaryTap: widget.onSecondaryTap,
             behavior: HitTestBehavior.opaque,
-            child: child,
+            child: widget.child,
           );
         }
       }
@@ -136,7 +176,7 @@ class _ContextMenuIntent extends Intent {
   const _ContextMenuIntent();
 }
 
-class AnymexOnTapAdv extends StatelessWidget {
+class AnymexOnTapAdv extends StatefulWidget {
   final VoidCallback? onTap;
   final Widget child;
   final double scale;
@@ -159,15 +199,30 @@ class AnymexOnTapAdv extends StatelessWidget {
   });
 
   @override
+  State<AnymexOnTapAdv> createState() => _AnymexOnTapAdvState();
+}
+
+class _AnymexOnTapAdvState extends State<AnymexOnTapAdv> {
+  final FocusNode _focusNode = FocusNode(debugLabel: 'AnymexOnTapAdv');
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TvSelfHighlight(
+      focusNode: _focusNode,
       child: Focus(
+        focusNode: _focusNode,
         onFocusChange: (bool focused) {
-          if (focused) {
+          if (focused && _focusNode.hasPrimaryFocus) {
             Scrollable.ensureVisible(
               context,
               alignment: 0.5,
-              duration: animationDuration,
+              duration: widget.animationDuration,
             );
           }
         },
@@ -178,24 +233,26 @@ class AnymexOnTapAdv extends StatelessWidget {
                 event.logicalKey == LogicalKeyboardKey.space ||
                 event.logicalKey == LogicalKeyboardKey.numpadEnter ||
                 event.logicalKey == LogicalKeyboardKey.gameButtonA;
-            if (isSelect && onTap != null) {
-              onTap!.call();
+            if (isSelect && widget.onTap != null) {
+              widget.onTap!.call();
               return KeyEventResult.handled;
             }
           }
-          return onKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
+          return widget.onKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
         },
         child: Builder(
           builder: (BuildContext context) {
-            final bool isFocused = Focus.of(context).hasFocus;
+            final bool isFocused = Focus.of(context).hasPrimaryFocus;
             return GestureDetector(
-              onTap: onTap,
+              onTap: widget.onTap,
               child: AnimatedContainer(
-                duration: animationDuration,
-                transform: Matrix4.identity()..scale(isFocused ? scale : 1.0),
+                duration: widget.animationDuration,
+                transform: Matrix4.identity()
+                  ..scale(isFocused ? widget.scale : 1.0),
                 padding: EdgeInsets.symmetric(
-                    vertical: isFocused ? (margin ?? 5) : 0),
-                margin: EdgeInsets.only(left: isFocused ? (margin ?? 5) : 0),
+                    vertical: isFocused ? (widget.margin ?? 5) : 0),
+                margin:
+                    EdgeInsets.only(left: isFocused ? (widget.margin ?? 5) : 0),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   color: isFocused
@@ -203,13 +260,13 @@ class AnymexOnTapAdv extends StatelessWidget {
                       : Colors.transparent,
                   border: Border.all(
                     color: isFocused
-                        ? (focusedBorderColor ?? context.colors.primary)
+                        ? (widget.focusedBorderColor ?? context.colors.primary)
                         : Colors.transparent,
-                    width: borderWidth,
+                    width: widget.borderWidth,
                     strokeAlign: BorderSide.strokeAlignOutside,
                   ),
                 ),
-                child: child,
+                child: widget.child,
               ),
             );
           },

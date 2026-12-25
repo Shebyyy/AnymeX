@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 OverlayEntry? _currentSnackBar;
 
@@ -292,13 +293,9 @@ class _SnackBarWidgetState extends State<_SnackBarWidget>
   Widget _buildCard(BuildContext context) {
     final cs = widget.theme.colorScheme;
 
+    Widget buildCardGesture({VoidCallback? onTap}) {
     return GestureDetector(
-      onTap: () {
-        if (widget.onTap != null) {
-          widget.onTap!();
-        }
-        _dismiss();
-      },
+        onTap: onTap,
       onHorizontalDragStart: (_) {
         _isDragging = true;
         _progressController.stop();
@@ -359,6 +356,20 @@ class _SnackBarWidgetState extends State<_SnackBarWidget>
     );
   }
 
+    final onTap = widget.onTap;
+    if (onTap == null) {
+      return buildCardGesture(onTap: _dismiss);
+    }
+    return TvFocusTap(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        onTap();
+        _dismiss();
+      },
+      child: buildCardGesture(),
+    );
+  }
+
   Widget _buildBody(ColorScheme cs) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -406,7 +417,7 @@ class _SnackBarWidgetState extends State<_SnackBarWidget>
           ),
           if (widget.showCloseButton) ...[
             const SizedBox(width: 10),
-            GestureDetector(
+            TvFocusTap(
               onTap: _dismiss,
               child: Container(
                 width: 28,

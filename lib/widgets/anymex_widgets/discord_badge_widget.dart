@@ -5,6 +5,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class DiscordBadgeWidget extends StatelessWidget {
   final DiscordBadge badge;
@@ -55,7 +56,7 @@ class DiscordBadgeWidget extends StatelessWidget {
 
     if (!interactive) return content;
 
-    return GestureDetector(
+    return TvFocusTap(
       behavior: HitTestBehavior.opaque,
       onTap: () => showBadgeDetails(context, badge),
       child: content,

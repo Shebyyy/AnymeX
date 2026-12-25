@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CompatibilityInputPage extends StatefulWidget {
   final String? prefillUsername;
@@ -613,7 +614,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
 
   Widget _buildFollowingCard(
       BuildContext context, SocialUser friend, bool isSelected) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         HapticFeedback.selectionClick();
         setState(() {

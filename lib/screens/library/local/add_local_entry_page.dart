@@ -16,6 +16,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class AddLocalEntryPage extends StatefulWidget {
   final ItemType type;
@@ -312,7 +313,7 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
     final colors = context.colors;
     final hasCover = _coverPath != null && File(_coverPath!).existsSync();
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: _pickCover,
       child: Container(
         width: 118,

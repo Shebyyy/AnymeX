@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class FavoritesSection extends StatelessWidget {
   static const double _firstSectionTopGap = 20;
@@ -127,7 +128,7 @@ class FavoritesSection extends StatelessWidget {
               runSpacing: 8,
               children: user.favourites!.studios
                   .map(
-                    (studio) => GestureDetector(
+                    (studio) => TvFocusTap(
                       onTap: () {
                         if (studio.id != null) {
                           showStudioDetailsSheet(
@@ -206,7 +207,7 @@ class FavoritesSection extends StatelessWidget {
             mediaType: isAnime ? ItemType.anime : ItemType.manga,
           );
 
-    return GestureDetector(
+    return TvFocusTap(
       onSecondaryTap: () {
         MediaPeekPopup.showIfUntracked(
           context,
@@ -321,7 +322,7 @@ class FavoritesSection extends StatelessWidget {
     return Container(
       width: 78,
       margin: const EdgeInsets.only(right: 10),
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: () {
           if (id != null) {
             showCharacterStaffSheet(

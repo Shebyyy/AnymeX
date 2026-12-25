@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class StoryViewer extends StatefulWidget {
   final List<StoryGroup> groups;
@@ -397,7 +398,7 @@ class _StoryGroupViewState extends State<_StoryGroupView>
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Row(
         children: [
-          GestureDetector(
+          TvFocusTap(
             onTap: () {
               _hold();
               navigate(() => UserProfilePage(userId: widget.group.user.id))
@@ -435,7 +436,7 @@ class _StoryGroupViewState extends State<_StoryGroupView>
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: GestureDetector(
+            child: TvFocusTap(
               onTap: () {
                 _hold();
                 navigate(() => UserProfilePage(userId: widget.group.user.id))
@@ -752,7 +753,7 @@ class _StoryGroupViewState extends State<_StoryGroupView>
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
+                child: TvFocusTap(
                   onTap: () {
                     _hold();
                     showActivityDetailsSheet(context, activity)
@@ -795,7 +796,7 @@ class _StoryGroupViewState extends State<_StoryGroupView>
                 ),
               ),
               const SizedBox(width: 8),
-              GestureDetector(
+              TvFocusTap(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => _toggleLike(activity),
                 child: Container(
@@ -821,7 +822,7 @@ class _StoryGroupViewState extends State<_StoryGroupView>
                 ),
               ),
               const SizedBox(width: 8),
-              GestureDetector(
+              TvFocusTap(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
                   SharePlus.instance.share(

@@ -333,12 +333,14 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                     ],
                   ),
                 ),
-                Switch(
-                  value: _isPrivate,
-                  onChanged: (v) => setState(() {
-                    _isPrivate = v;
-                    if (!v) _password = '';
-                  }),
+                ExcludeFocus(
+                  child: Switch(
+                    value: _isPrivate,
+                    onChanged: (v) => setState(() {
+                      _isPrivate = v;
+                      if (!v) _password = '';
+                    }),
+                  ),
                 ),
               ],
             ),

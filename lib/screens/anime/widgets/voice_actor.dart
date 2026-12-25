@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/l10n/ui_labels.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CharactersCarousel extends StatelessWidget {
   final List<Character> characters;
@@ -169,7 +170,7 @@ class CharactersCarousel extends StatelessWidget {
                 final tag =
                     generateTag('${itemData?.name ?? 'No Voice Actor'}-$index');
 
-                return GestureDetector(
+                return TvFocusTap(
                   onTap: () {
                     if (itemData != null) {
                       showCharacterStaffSheet(context,

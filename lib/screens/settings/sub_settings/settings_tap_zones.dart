@@ -8,6 +8,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class TapZoneSettingsScreen extends StatefulWidget {
   const TapZoneSettingsScreen({super.key});
@@ -392,7 +393,7 @@ class VisualZoneEditor extends StatelessWidget {
                 top: rect.top * h,
                 width: rect.width * w,
                 height: rect.height * h,
-                child: GestureDetector(
+                child: TvFocusTap(
                   onTap: () => _editZone(context, index),
                   child: Container(
                     margin: const EdgeInsets.all(6),
@@ -514,7 +515,7 @@ class _ElegantSegmentedControl extends StatelessWidget {
                   final item = entry.value;
                   final isSelected = index == selectedIndex;
                   return Expanded(
-                    child: GestureDetector(
+                    child: TvFocusTap(
                       onTap: () => onChanged(index),
                       behavior: HitTestBehavior.opaque,
                       child: Center(

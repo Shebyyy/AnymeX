@@ -10,6 +10,7 @@ import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class AnimeThemePlayerDialog extends StatefulWidget {
   final List<AnimeTheme> themes;
@@ -401,7 +402,7 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
                         onPressed: () => _seekBy(-10),
                       ),
                       const SizedBox(width: 14),
-                      GestureDetector(
+                      TvFocusTap(
                         onTap: _togglePlayPause,
                         child: Container(
                           width: 52,

@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SettingsReader extends StatefulWidget {
   const SettingsReader({super.key});
@@ -756,7 +757,7 @@ class _SettingsReaderState extends State<SettingsReader> {
                                 top: layout.zones[i].bounds.top * h,
                                 width: layout.zones[i].bounds.width * w,
                                 height: layout.zones[i].bounds.height * h,
-                                child: GestureDetector(
+                                child: TvFocusTap(
                                   onTap: () {
                                     setDialogState(() => selectedZoneIndex = i);
                                   },

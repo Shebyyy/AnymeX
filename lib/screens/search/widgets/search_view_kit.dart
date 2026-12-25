@@ -11,6 +11,7 @@ import 'package:anymex/widgets/common/reusable_carousel.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SearchFloatingBar extends StatelessWidget {
   final ItemType itemType;
@@ -652,7 +653,7 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                       ),
                       if (widget.onRetry != null) ...[
                         const SizedBox(width: 8),
-                        GestureDetector(
+                        TvFocusTap(
                           onTap: () {
                             setState(() {
                               _resolved = false;

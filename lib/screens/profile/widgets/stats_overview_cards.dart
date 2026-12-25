@@ -7,6 +7,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class DesktopStatsGrid extends StatelessWidget {
   final Profile user;
@@ -128,7 +129,7 @@ class DesktopStatsGrid extends StatelessWidget {
                   onExit: isClickable
                       ? (_) => setLocalState(() => isHovered = false)
                       : null,
-                  child: GestureDetector(
+                  child: TvFocusTap(
                     onTap: item.onTap,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),

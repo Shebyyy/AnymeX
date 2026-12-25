@@ -22,6 +22,7 @@ import 'package:anymex/screens/profile/compatibility/compatibility_input_page.da
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 Widget _buildBottomSheetOption(
   BuildContext context, {
@@ -195,7 +196,7 @@ class DesktopProfileHeader extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      GestureDetector(
+                      TvFocusTap(
                         onTap: () {
                           if (user.avatar?.isNotEmpty == true) {
                             Navigator.of(context, rootNavigator: true).push(
@@ -880,7 +881,7 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    GestureDetector(
+                    TvFocusTap(
                       onTap: () {
                         if (avatarUrl.isNotEmpty) {
                           Navigator.of(context, rootNavigator: true).push(

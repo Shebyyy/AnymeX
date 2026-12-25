@@ -14,6 +14,7 @@ import 'coordinate_transformer.dart';
 import 'ffi_image_decoder.dart';
 import 'subsampling_image_painter.dart';
 import 'tiling_engine.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 // ─── Load State ───────────────────────────────────────────────────────────────
 
@@ -1447,7 +1448,7 @@ class _SubsamplingScaleImageViewState extends State<SubsamplingScaleImageView>
                   : const CircularProgressIndicator(),
             ),
             LoadState.failed => Center(
-              child: GestureDetector(
+              child: TvFocusTap(
                 onTap: _loadFromProvider,
                 child: const Icon(
                   Icons.broken_image_outlined,

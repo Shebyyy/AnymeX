@@ -286,8 +286,7 @@ Header _buildHeaderFromType({
           Builder(
             builder: (ctx) {
               final isDesktop = MediaQuery.sizeOf(ctx).width > 600;
-              final isOffline =
-                  Get.find<ServiceHandler>().serviceType.value ==
+              final isOffline = Get.find<ServiceHandler>().serviceType.value ==
                       ServicesType.offline;
               if (isDesktop) {
                 if (isOffline) return const SizedBox.shrink();
@@ -421,15 +420,13 @@ class HeaderProfileAvatar extends StatelessWidget {
     final profileData = Get.find<ServiceHandler>();
     return AnymexOnTap(
       onTap: () => SettingsSheet.show(context),
-      child: GestureDetector(
         onLongPress: () {
           if (profileData.isLoggedIn.value) {
             navigate(() => const ProfilePage());
           }
         },
         child: Obx(() {
-          final count =
-              Get.find<SourceController>().extensionUpdatesCount.value;
+        final count = Get.find<SourceController>().extensionUpdatesCount.value;
           int unread = 0;
           try {
             if (Get.isRegistered<AnilistAuth>()) {
@@ -481,7 +478,6 @@ class HeaderProfileAvatar extends StatelessWidget {
           }
           return avatar;
         }),
-      ),
     );
   }
 }
@@ -785,7 +781,8 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
   late final TabController _tabController;
   int _selectedIndex = 0;
 
-  List<String> get _tabs => [Get.context!.l10n.sortOptions, Get.context!.l10n.layoutSettings];
+  List<String> get _tabs =>
+      [Get.context!.l10n.sortOptions, Get.context!.l10n.layoutSettings];
 
   void _onTabChanged() {
     if (!mounted) return;

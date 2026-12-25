@@ -16,6 +16,7 @@ import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class EpisodeSidePane extends StatefulWidget {
   final Widget child;
@@ -121,7 +122,7 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
           visible: _controller.value > 0 || widget.isVisible,
           child: Stack(
             children: [
-              GestureDetector(
+              TvFocusTap(
                 onTap: widget.onOverlayTap,
                 child: Container(
                   width: double.infinity,

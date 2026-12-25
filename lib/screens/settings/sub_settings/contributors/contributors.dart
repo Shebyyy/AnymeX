@@ -12,6 +12,7 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 const Set<String> _excludedGithubIds = {
   '198982749',
@@ -497,7 +498,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
 
     return StaggeredFadeScale(
       index: index,
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: () => _openExternalLink(contributor.profileUrl),
         child: Container(
           width: 155,

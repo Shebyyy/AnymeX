@@ -19,6 +19,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CustomListsEditor extends StatefulWidget {
   final ItemType type;
@@ -1025,7 +1026,7 @@ class __ListMediaEditorBottomSheetState
                             ),
                           ),
                           if (_searchQuery.isNotEmpty)
-                            GestureDetector(
+                            TvFocusTap(
                               onTap: () => _searchController.clear(),
                               child: Icon(Icons.close_rounded,
                                   color: colors.onSurface.withOpacity(0.6),

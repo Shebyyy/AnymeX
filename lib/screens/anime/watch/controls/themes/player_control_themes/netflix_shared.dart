@@ -7,6 +7,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 
 class NFColors {
@@ -50,7 +51,7 @@ class NFSeekButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
@@ -81,7 +82,7 @@ class NFCenterPlayPause extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 150),
@@ -121,7 +122,7 @@ class NFLabeledButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = enabled ? NFColors.white : NFColors.white50;
-    return GestureDetector(
+    return TvFocusTap(
       onTap: enabled ? onTap : null,
       behavior: HitTestBehavior.opaque,
       child: Column(
@@ -159,7 +160,7 @@ class NFDesktopButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: enabled ? onTap : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -178,7 +179,7 @@ class NFRawButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(padding: const EdgeInsets.all(8), child: child),
@@ -228,7 +229,7 @@ class _NFUnlockButtonState extends State<NFUnlockButton> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         if (_confirm) {
           widget.onUnlock();

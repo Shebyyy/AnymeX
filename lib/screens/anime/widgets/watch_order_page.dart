@@ -11,6 +11,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class WatchOrderPage extends StatefulWidget {
   final String title;
@@ -175,7 +176,7 @@ class _WatchOrderPageState extends State<WatchOrderPage> {
   Widget _buildAnimeCard(BuildContext context, WatchOrderItem item) {
     final colorScheme = context.colors;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         if (item.anilistId.isNotEmpty) {
           final media = Media(

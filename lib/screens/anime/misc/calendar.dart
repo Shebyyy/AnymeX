@@ -25,6 +25,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class Calendar extends StatefulWidget {
   const Calendar({super.key});
@@ -744,7 +745,7 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
                       children: widget.dubInfo!.streams.map((s) {
                         return Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                          child: GestureDetector(
+                          child: TvFocusTap(
                             onTap: () => _launchUrl(s.url),
                             child: Tooltip(
                               message: s.name,
@@ -790,7 +791,7 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
                     children: streams.map((s) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                        child: GestureDetector(
+                        child: TvFocusTap(
                           onTap: () => _launchUrl(s.url),
                           child: Tooltip(
                             message: s.name,

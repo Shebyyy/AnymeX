@@ -15,6 +15,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/marquee_text.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 Future<void> _handleBack() async {
   final ctx = Get.context;
@@ -611,7 +612,7 @@ class _UnlockButtonState extends State<_UnlockButton> {
 
     return Container(
       margin: const EdgeInsets.only(right: 24),
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: () {
           if (_confirm) {
             widget.onUnlock();

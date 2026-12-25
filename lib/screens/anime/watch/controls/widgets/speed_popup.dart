@@ -13,6 +13,7 @@ import 'package:anymex/widgets/common/anymex_slider_m3.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SpeedPopup extends StatelessWidget {
   final PlayerController controller;
@@ -438,7 +439,7 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
                       ),
                       if (canDelete) ...[
                         const SizedBox(width: 2),
-                        GestureDetector(
+                        TvFocusTap(
                           onTap: () => _removeChip(speed),
                           child: Icon(
                             Icons.close_rounded,

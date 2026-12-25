@@ -11,6 +11,7 @@ import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 
 class NetflixMobilePlayerControlTheme extends PlayerControlTheme {
@@ -209,7 +210,7 @@ class NetflixMobilePlayerControlTheme extends PlayerControlTheme {
                           padding: const EdgeInsets.symmetric(horizontal: 16.0),
                           child: Row(
                             children: [
-                              GestureDetector(
+                              TvFocusTap(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: controller.toggleTimestampMode,
                                 child: Obx(() => AnymeXText(

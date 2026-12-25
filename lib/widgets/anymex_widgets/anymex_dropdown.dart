@@ -1,7 +1,11 @@
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 
 class AnymeXDropdown extends StatefulWidget {
   final List<DropdownItem> items;
@@ -42,7 +46,12 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
   late Animation<double> _rotateAnimation;
 
   final LayerLink _layerLink = LayerLink();
+  final FocusNode _triggerFocusNode = FocusNode();
+  final FocusNode _firstItemFocusNode = FocusNode();
   OverlayEntry? _overlayEntry;
+
+  bool get _isTvMode =>
+      Get.isRegistered<Settings>() && Get.find<Settings>().isTV.value;
 
   @override
   void initState() {
@@ -79,6 +88,8 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
   void dispose() {
     _animationController.dispose();
     _fadeController.dispose();
+    _triggerFocusNode.dispose();
+    _firstItemFocusNode.dispose();
     _overlayEntry?.remove();
     super.dispose();
   }
@@ -136,9 +147,17 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
 
     _overlayEntry = _createOverlayEntry();
     Overlay.of(context).insert(_overlayEntry!);
+    if (_isTvMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isOpen && _firstItemFocusNode.context != null) {
+          _firstItemFocusNode.requestFocus();
+        }
+      });
+    }
   }
 
   void _closeDropdown() {
+    final wasTvMode = _isTvMode;
     setState(() {
       _isOpen = false;
     });
@@ -148,6 +167,13 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
       _overlayEntry?.remove();
       _overlayEntry = null;
     });
+    if (wasTvMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _triggerFocusNode.context != null) {
+          _triggerFocusNode.requestFocus();
+        }
+      });
+    }
   }
 
   OverlayEntry _createOverlayEntry() {
@@ -156,7 +182,18 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
     final double dropdownHeight = _calculateDropdownHeight();
 
     return OverlayEntry(
-      builder: (context) => Stack(
+      builder: (context) => Focus(
+        canRequestFocus: false,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent &&
+              (event.logicalKey == LogicalKeyboardKey.escape ||
+                  event.logicalKey == LogicalKeyboardKey.goBack)) {
+            _closeDropdown();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Stack(
         children: [
           Positioned.fill(
             child: GestureDetector(
@@ -227,6 +264,8 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
                             return Material(
                               color: Colors.transparent,
                               child: InkWell(
+                                  focusNode:
+                                      index == 0 ? _firstItemFocusNode : null,
                                 onTap: () {
                                   widget.onChanged(item);
                                   _closeDropdown();
@@ -249,8 +288,7 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
                                         ? Theme.of(context)
                                             .colorScheme
                                             .primary
-                                            .opaque(0.08,
-                                                iReallyMeanIt: true)
+                                              .opaque(0.08, iReallyMeanIt: true)
                                         : null,
                                   ),
                                   child: Row(
@@ -308,7 +346,8 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
                                                       .colorScheme
                                                       .onSurface
                                                       .opaque(0.6,
-                                                          iReallyMeanIt: true),
+                                                            iReallyMeanIt:
+                                                                true),
                                                 ),
                                               ),
                                             ],
@@ -356,7 +395,8 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
               ),
           ),
         ),
-        ]
+          ],
+        ),
       ),
     );
   }
@@ -365,7 +405,8 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
   Widget build(BuildContext context) {
     return CompositedTransformTarget(
       link: _layerLink,
-      child: GestureDetector(
+      child: TvFocusTap(
+        focusNode: _triggerFocusNode,
         onTap: widget.items.isNotEmpty ? _toggleDropdown : null,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -447,7 +488,8 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               AnymeXText(
-                                widget.selectedItem?.text ?? context.l10n.noItemSelected,
+                                widget.selectedItem?.text ??
+                                    context.l10n.noItemSelected,
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,

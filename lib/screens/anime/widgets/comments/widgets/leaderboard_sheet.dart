@@ -15,6 +15,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class LeaderboardSheet extends StatefulWidget {
   const LeaderboardSheet({super.key});
@@ -553,7 +554,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
       tagColor = Color(int.parse('0xFF$hex'));
     } catch (_) {}
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         if (entry.isInfinite) {
           snackBar(context.l10n.pointsRankingIsBasedOnReal(entry.username.toString(), tag.label.toString(), entry.realPoints.toString()));

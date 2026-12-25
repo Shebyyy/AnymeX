@@ -23,6 +23,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/l10n/ui_labels.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 Widget buildSection(String title, dynamic data,
     {DataVariant variant = DataVariant.regular,
@@ -181,7 +182,7 @@ class _UnderratedCarousel extends StatelessWidget {
                   ),
                 ),
                 if (onSeeAll != null)
-                  GestureDetector(
+                  TvFocusTap(
                     onTap: onSeeAll,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -259,7 +260,7 @@ class _UnderratedCard extends StatelessWidget {
     final carouselData = item.toCarouselData(isManga: type == ItemType.manga);
     final tag = 'underrated-${carouselData.id}';
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => _navigateToDetails(context),
       onLongPress: () => _showPeekPopup(context),
       child: Stack(
@@ -353,7 +354,7 @@ class _UnderratedCard extends StatelessWidget {
 
     final hasValidProfile = item.firstReason?.user != null;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => _navigateToAuthorProfile(context, isAnilist),
       onLongPress: hasValidProfile ? _navigateToUserRecs : null,
       behavior: HitTestBehavior.opaque,

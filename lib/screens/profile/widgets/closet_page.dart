@@ -15,6 +15,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class _ClosetItem {
   final String id;
@@ -390,7 +391,7 @@ class _ClosetPageState extends State<ClosetPage> {
   Widget _buildItemCard(_ClosetItem item, ColorScheme colorScheme) {
     final unlocked = _isUnlocked(item);
     final wishlisted = _isWishlisted(item.id);
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => _openItemPopup(item),
       child: Container(
         decoration: BoxDecoration(
@@ -422,7 +423,7 @@ class _ClosetPageState extends State<ClosetPage> {
                   Positioned(
                     top: 4,
                     right: 4,
-                    child: GestureDetector(
+                    child: TvFocusTap(
                       onTap: () => _toggleWishlist(item),
                       child: Icon(
                         wishlisted ? Icons.star_rounded : Icons.star_border_rounded,
@@ -474,7 +475,7 @@ class _ClosetPageState extends State<ClosetPage> {
   Widget _buildItemRow(_ClosetItem item, ColorScheme colorScheme) {
     final unlocked = _isUnlocked(item);
     final wishlisted = _isWishlisted(item.id);
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => _openItemPopup(item),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),

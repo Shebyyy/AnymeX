@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:get/get.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class AnymeXHeader extends StatefulWidget {
   final String title;
@@ -106,7 +107,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
     );
 
     if (onTap != null) {
-      return GestureDetector(
+      return TvFocusTap(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: MouseRegion(
@@ -195,7 +196,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
           color: theme.colorScheme.onSurface,
           size: 16,
         );
-        return GestureDetector(
+        return TvFocusTap(
           onTap: () => Navigator.of(context).pop(),
           behavior: HitTestBehavior.opaque,
           child: MouseRegion(

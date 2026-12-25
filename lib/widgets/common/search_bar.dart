@@ -201,6 +201,7 @@ class TappableSearchBar extends StatelessWidget {
         scale: 1,
         margin: 0,
         child: InkWell(
+          canRequestFocus: false,
           onTap: onSubmitted,
           borderRadius: borderRadius,
           child: Container(

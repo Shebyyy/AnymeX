@@ -12,6 +12,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CommentInputBar extends StatefulWidget {
   final CommentSectionController controller;
@@ -215,7 +216,7 @@ class _CommentInputBarState extends State<CommentInputBar> {
                               color: colorScheme.primary,
                             ),
                             const SizedBox(width: 8),
-                            GestureDetector(
+                            TvFocusTap(
                               onTap: () {
                                 HapticFeedback.selectionClick();
                                 controller.cancelEdit();
@@ -277,7 +278,7 @@ class _CommentInputBarState extends State<CommentInputBar> {
                               color: colorScheme.primary,
                             ),
                             const SizedBox(width: 8),
-                            GestureDetector(
+                            TvFocusTap(
                               onTap: () {
                                 HapticFeedback.selectionClick();
                                 controller.clearReplyTarget();

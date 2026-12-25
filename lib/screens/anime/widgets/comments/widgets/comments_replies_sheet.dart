@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CommentsRepliesSheet extends StatefulWidget {
   final Comment rootComment;
@@ -213,7 +214,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Avatar -> navigates to profile
-        GestureDetector(
+        TvFocusTap(
           onTap: () {
             final currentUserId =
                 Get.find<ServiceHandler>().profileData.value.id?.toString();
@@ -245,7 +246,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Flexible(
-                          child: GestureDetector(
+                          child: TvFocusTap(
                             onTap: () => UserCommentsSheet.show(context, comment: comment, controller: controller),
                             child: AnymeXText(
                               comment.username,
@@ -274,7 +275,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                           Icon(Icons.arrow_right,
                               size: 18, color: colorScheme.primary),
                           Flexible(
-                            child: GestureDetector(
+                            child: TvFocusTap(
                               onTap: parentComment.deleted
                                   ? null
                                   : () => _scrollToComment(parentComment.id),
@@ -357,7 +358,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                     const Spacer(),
                     // Reply Button
                     if (onReplyTap != null) ...[
-                      GestureDetector(
+                      TvFocusTap(
                         onTap: () {
                           HapticFeedback.selectionClick();
                           onReplyTap();
@@ -379,7 +380,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                         final isEditingThis =
                             controller.activeEditComment.value?.id ==
                                 comment.id;
-                        return GestureDetector(
+                        return TvFocusTap(
                           onTap: () {
                             HapticFeedback.selectionClick();
                             if (isEditingThis) {
@@ -424,7 +425,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
 
                     // Context menu (3-dot)
                     if (widget.onShowContextMenu != null)
-                      GestureDetector(
+                      TvFocusTap(
                         onTap: () => widget.onShowContextMenu!(comment),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -770,7 +771,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
         : parentComment.commentText.replaceAll('\n', ' ').trim();
     final avatarCenter = avatarSize / 2;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(

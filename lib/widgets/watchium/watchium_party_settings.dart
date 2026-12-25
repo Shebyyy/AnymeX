@@ -8,6 +8,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class WatchiumPartySettings extends StatefulWidget {
   final VoidCallback onBack;
@@ -261,7 +262,7 @@ class _WatchiumPartySettingsState extends State<WatchiumPartySettings> {
     required VoidCallback onTap,
   }) {
     return Expanded(
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),

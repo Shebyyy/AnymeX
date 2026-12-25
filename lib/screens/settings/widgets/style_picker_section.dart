@@ -4,6 +4,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class StylePickerSection extends StatefulWidget {
   const StylePickerSection({
@@ -230,7 +231,7 @@ class _StylePickerSectionState extends State<StylePickerSection> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (int i = 0; i < widget.itemCount; i++)
-                    GestureDetector(
+                    TvFocusTap(
                       onTap: () => _go(i),
                       behavior: HitTestBehavior.opaque,
                       child: Padding(

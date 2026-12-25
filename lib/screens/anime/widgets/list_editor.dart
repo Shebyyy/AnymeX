@@ -25,6 +25,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ListEditorModal extends StatefulWidget {
   final RxString animeStatus;
@@ -1105,7 +1106,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
                     final radius = isPressed
                         ? BorderRadius.circular(selected ? 16 : 10)
                         : BorderRadius.circular(selected ? 999 : 14);
-                    return GestureDetector(
+                    return TvFocusTap(
                       onTapDown: (_) => setChipState(() => isPressed = true),
                       onTapUp: (_) => setChipState(() => isPressed = false),
                       onTapCancel: () => setChipState(() => isPressed = false),

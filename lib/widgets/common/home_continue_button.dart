@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class HomeContinueWatchingBar extends StatefulWidget {
   const HomeContinueWatchingBar({super.key});
@@ -134,17 +135,20 @@ class _HomeContinueWatchingBarState extends State<HomeContinueWatchingBar> {
 
     final displayTitle = hasSpecificTitle
         ? (animeName.isNotEmpty
-            ? context.l10n.continueNameEpTitle(animeName, episodeNumber.toString(), rawEpisodeTitle)
-            : context.l10n.continueEpTitle(episodeNumber.toString(), rawEpisodeTitle))
+            ? context.l10n.continueNameEpTitle(
+                animeName, episodeNumber.toString(), rawEpisodeTitle)
+            : context.l10n
+                .continueEpTitle(episodeNumber.toString(), rawEpisodeTitle))
         : (animeName.isNotEmpty
-            ? context.l10n.continueNameEpisode(animeName, episodeNumber.toString())
+            ? context.l10n
+                .continueNameEpisode(animeName, episodeNumber.toString())
             : 'Episode $episodeNumber');
 
     final current = episode.timeStampInMilliseconds ?? 0;
     final total = episode.durationInMilliseconds ?? 0;
     final progress = total > 0 ? (current / total).clamp(0.0, 1.0) : 0.0;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => _handleContinue(item),
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(

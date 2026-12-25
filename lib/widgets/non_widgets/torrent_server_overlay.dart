@@ -5,6 +5,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex_extension_runtime_bridge/Engines/TorrentEngine/TorrServerAddon.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 OverlayEntry? _activeTorrentOverlay;
 _TorrentServerOverlayWidgetState? _activeTorrentOverlayState;
@@ -211,7 +212,7 @@ class _TorrentServerOverlayWidgetState
   Widget _buildTrailing(ColorScheme theme, bool isDownloading, double progress,
       bool isError) {
     if (isError) {
-      return GestureDetector(
+      return TvFocusTap(
         onTap: dismiss,
         child: Icon(
           Icons.close_rounded,

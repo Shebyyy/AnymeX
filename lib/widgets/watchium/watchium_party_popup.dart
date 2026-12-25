@@ -19,6 +19,7 @@ import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class WatchiumPartyPopup extends StatelessWidget {
   const WatchiumPartyPopup({super.key});
@@ -253,7 +254,7 @@ class _WatchiumPartyPopupContentState
       final state = widget.watchium.roomState.value;
       if (state == null) return const SizedBox.shrink();
       final online = state.members.where((m) => m.online).length;
-      return GestureDetector(
+      return TvFocusTap(
         onTap: () => _copyToClipboard(state.code, 'Room code'),
         behavior: HitTestBehavior.opaque,
         child: Row(
@@ -396,7 +397,7 @@ class _WatchiumPartyPopupContentState
                     final isWide = screenWidth > 600;
                     final maxBubbleWidth =
                         screenWidth * (isWide ? 0.28 : 0.42);
-                    return GestureDetector(
+                    return TvFocusTap(
                       onLongPress: () => _showReactionPicker(context),
                       child: Padding(
                         padding: EdgeInsets.only(
@@ -491,7 +492,7 @@ class _WatchiumPartyPopupContentState
                       opacity: _showJumpToBottom ? 1.0 : 0.0,
                       duration: const Duration(milliseconds: 150),
                       child: Center(
-                        child: GestureDetector(
+                        child: TvFocusTap(
                           onTap: _jumpToBottom,
                           child: Container(
                             width: 36,
@@ -584,7 +585,7 @@ class _WatchiumPartyPopupContentState
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (context, index) {
               final emoji = _quickReactions[index];
-              return GestureDetector(
+              return TvFocusTap(
                 onTap: () {
                   widget.watchium.sendReaction(emoji);
                 },
@@ -1097,7 +1098,7 @@ class _WatchiumPartyPopupContentState
         onSelected: (value) => _handleMemberAction(value, member),
       );
     } else if (canKick) {
-      action = GestureDetector(
+      action = TvFocusTap(
         onTap: () => _confirmKick(member),
         child: Container(
           padding: const EdgeInsets.all(8),
@@ -1327,7 +1328,7 @@ class _WatchiumPartyPopupContentState
   }
 
   Widget _buildCopyButton(ColorScheme cs, {required VoidCallback onTap}) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(8),

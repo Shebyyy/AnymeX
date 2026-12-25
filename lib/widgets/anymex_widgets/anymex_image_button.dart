@@ -3,6 +3,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ImageButton extends StatelessWidget {
   final String buttonText;
@@ -80,7 +81,7 @@ class ImageButton extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final actualWidth = constraints.maxWidth;
-              return GestureDetector(
+              return TvFocusTap(
                 onTap: onPressed,
                 onLongPress: onLongPress,
                 behavior: HitTestBehavior.opaque,
@@ -94,6 +95,7 @@ class ImageButton extends StatelessWidget {
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
+                          canRequestFocus: false,
                           onTap: onPressed,
                           onLongPress: onLongPress,
                           splashColor: colors.onSurface

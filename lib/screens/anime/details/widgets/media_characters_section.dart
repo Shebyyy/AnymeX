@@ -9,6 +9,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/l10n/ui_labels.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 Widget buildCharactersSection(BuildContext context, Media media) {
   final characters = media.characters ?? [];
@@ -59,7 +60,7 @@ Widget buildCharacterCard(BuildContext context, Character character) {
   final va = vaList.isNotEmpty ? vaList.first : null;
   final charImage = character.image ?? '';
 
-  return GestureDetector(
+  return TvFocusTap(
     onTap: () {
       showCharacterStaffSheet(context, item: character, isCharacter: true);
     },

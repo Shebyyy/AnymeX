@@ -20,6 +20,7 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 String preprocessAnilistAbout(String raw) {
   final source = raw.trim();
@@ -531,7 +532,7 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
         final data = snapshot.data;
         final isDesktop = MediaQuery.sizeOf(context).width > 600;
 
-        return GestureDetector(
+        return TvFocusTap(
           onTap: () {
             final tag =
                 'card-${widget.type}-${widget.id}-${DateTime.now().microsecondsSinceEpoch}';

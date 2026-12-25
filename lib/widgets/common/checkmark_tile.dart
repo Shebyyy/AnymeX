@@ -64,6 +64,7 @@ class ListTileWithCheckMark extends StatelessWidget {
     return AnymexOnTap(
       onTap: onTap,
       child: InkWell(
+        canRequestFocus: false,
         borderRadius: br,
         onTap: onTap,
         child: Container(

@@ -4,6 +4,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 /// Expandable comment text widget supporting:
 /// - Markdown formatting via [DiscordMarkdown]
@@ -43,7 +44,7 @@ class _ExpandableCommentTextState extends State<ExpandableCommentText> {
 
     // 1. If spoiler and not yet revealed, show tap-to-reveal spoiler card
     if (widget.isSpoiler && !_isRevealed) {
-      return GestureDetector(
+      return TvFocusTap(
         onTap: () {
           HapticFeedback.selectionClick();
           setState(() => _isRevealed = true);
@@ -127,7 +128,7 @@ class _ExpandableCommentTextState extends State<ExpandableCommentText> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!_isExpanded)
-                GestureDetector(
+                TvFocusTap(
                   onTap: () {
                     HapticFeedback.selectionClick();
                     setState(() => _isExpanded = true);
@@ -158,7 +159,7 @@ class _ExpandableCommentTextState extends State<ExpandableCommentText> {
               else
                 markdownWidget,
               const SizedBox(height: 4),
-              GestureDetector(
+              TvFocusTap(
                 onTap: () {
                   HapticFeedback.selectionClick();
                   setState(() => _isExpanded = !_isExpanded);

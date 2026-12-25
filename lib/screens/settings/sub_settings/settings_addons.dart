@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SettingsAddons extends StatefulWidget {
   final bool embedded;
@@ -303,7 +304,7 @@ class _SettingsAddonsState extends State<SettingsAddons> {
   }) {
     bool isPressed = false;
     return StatefulBuilder(
-      builder: (context, setBtnState) => GestureDetector(
+      builder: (context, setBtnState) => TvFocusTap(
         onTapDown: onTap == null ? null : (_) => setBtnState(() => isPressed = true),
         onTapUp: onTap == null ? null : (_) => setBtnState(() => isPressed = false),
         onTapCancel: onTap == null ? null : () => setBtnState(() => isPressed = false),

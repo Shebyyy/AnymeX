@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 Future<void> showTrackSheet(
   BuildContext context, {
@@ -363,7 +364,7 @@ class _TrackSheetState extends State<_TrackSheet> {
           const SizedBox(width: 12),
           Expanded(
             child: bound
-                ? GestureDetector(
+                ? TvFocusTap(
                     onTap: () => _showEditDialog(context, theme, tracker, b),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -587,7 +588,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                   final icon = c.$3;
                   final selected = cat == _simklCategory;
                   return Expanded(
-                    child: GestureDetector(
+                    child: TvFocusTap(
                       onTap: () {
                         setState(() => _simklCategory = cat);
                         if (_searchCtrl.text.trim().isNotEmpty) {

@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class CustomSearchBar extends StatefulWidget {
   final TextEditingController? controller;
@@ -249,7 +250,7 @@ class ChipTabs extends StatelessWidget {
 
   Widget _buildSettingsButton(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () =>
           navigate(() => CustomListsEditor(type: controller.type.value)),
       child: Container(

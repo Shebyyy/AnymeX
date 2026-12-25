@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class DecoderQuickButton extends StatelessWidget {
   final bool isMobile;
@@ -63,7 +64,7 @@ class DecoderQuickButton extends StatelessWidget {
       if (_ios26) {
         return Tooltip(
           message: '${_label(current)} → ${_label(_next(current))}',
-          child: GestureDetector(
+          child: TvFocusTap(
             onTap: () {
               HapticFeedback.lightImpact();
               settings.hardwareDecoder = _next(current);
@@ -150,7 +151,7 @@ class DecoderQuickButton extends StatelessWidget {
 
       return Tooltip(
         message: '${_label(current)} → ${_label(_next(current))}',
-        child: GestureDetector(
+        child: TvFocusTap(
           onTap: () {
             HapticFeedback.lightImpact();
             settings.hardwareDecoder = _next(current);

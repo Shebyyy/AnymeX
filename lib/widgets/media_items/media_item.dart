@@ -172,7 +172,8 @@ class GridAnimeCard extends StatelessWidget {
       type: itemType,
     );
 
-    return GestureDetector(
+    return AnymexOnTap(
+      margin: 0,
       onSecondaryTap: () {
         MediaPeekPopup.showIfUntracked(
           context,
@@ -189,14 +190,11 @@ class GridAnimeCard extends StatelessWidget {
           media.title,
         );
       },
-      child: AnymexOnTap(
-        margin: 0,
         onTap: () {
           if (itemType == ItemType.novel) {
             media.data.mediaType = ItemType.novel;
             final sourceController = Get.find<SourceController>();
-            final sourceIdentifier =
-                media.data.sourceId ?? media.data.sourceName;
+          final sourceIdentifier = media.data.sourceId ?? media.data.sourceName;
             var novSource = sourceIdentifier != null
                 ? sourceController.getNovelExtensionByName(sourceIdentifier)
                 : null;
@@ -210,8 +208,7 @@ class GridAnimeCard extends StatelessWidget {
           } else if (itemType == ItemType.manga) {
             media.data.mediaType = ItemType.manga;
             final sourceController = Get.find<SourceController>();
-            final sourceIdentifier =
-                media.data.sourceId ?? media.data.sourceName;
+          final sourceIdentifier = media.data.sourceId ?? media.data.sourceName;
             var mangaSource = sourceIdentifier != null
                 ? sourceController.getMangaExtensionByName(sourceIdentifier)
                 : null;
@@ -227,8 +224,7 @@ class GridAnimeCard extends StatelessWidget {
           } else {
             media.data.mediaType = ItemType.anime;
             final sourceController = Get.find<SourceController>();
-            final sourceIdentifier =
-                media.data.sourceId ?? media.data.sourceName;
+          final sourceIdentifier = media.data.sourceId ?? media.data.sourceName;
             var animeSource = sourceIdentifier != null
                 ? sourceController.getExtensionByValue(sourceIdentifier)
                 : null;
@@ -244,7 +240,6 @@ class GridAnimeCard extends StatelessWidget {
           }
         },
         child: cardWidget,
-      ),
     );
   }
 }
@@ -321,7 +316,9 @@ class BlurAnimeCard extends StatelessWidget {
                         SizedBox(
                             height: getResponsiveSize(context,
                                 mobileSize: 10, desktopSize: 30)),
-                        AnymeXText(context.l10n.episode6((data.nextAiringEpisode!.episode).toString()),
+                        AnymeXText(
+                          context.l10n.episode6(
+                              (data.nextAiringEpisode!.episode).toString()),
                           size: 14,
                           maxLines: 2,
                           color: context.colors.primary,
@@ -329,7 +326,8 @@ class BlurAnimeCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 10),
-                        AnymeXText(data.title,
+                        AnymeXText(
+                          data.title,
                           size: 14,
                           maxLines: 2,
                           variant: TextVariant.bold,
@@ -352,7 +350,8 @@ class BlurAnimeCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular((8.multiplyRadius())),
                     color: context.colors.primary,
                   ),
-                  child: AnymeXText('',
+                  child: AnymeXText(
+                    '',
                     size: 12,
                     color: context.colors.onPrimary,
                     variant: TextVariant.bold,

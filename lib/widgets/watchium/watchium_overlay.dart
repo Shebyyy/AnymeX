@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class WatchiumOverlay extends StatelessWidget {
   const WatchiumOverlay({super.key});
@@ -69,7 +70,7 @@ class WatchiumOverlay extends StatelessWidget {
                     else
                       const SizedBox.shrink(),
                     const SizedBox(width: 4),
-                    GestureDetector(
+                    TvFocusTap(
                       onTap: () => _togglePartyPanel(context, watchium),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -112,7 +113,7 @@ class _SyncToHostButton extends StatelessWidget {
     final syncCtrl = Get.find<WatchiumSyncController>(tag: 'watchiumSync');
     return Obx(() {
       if (!syncCtrl.isOutOfSync.value) return const SizedBox.shrink();
-      return GestureDetector(
+      return TvFocusTap(
         onTap: () => syncCtrl.syncToHost(),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

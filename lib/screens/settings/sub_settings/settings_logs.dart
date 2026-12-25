@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SettingsLogs extends StatefulWidget {
   const SettingsLogs({super.key});
@@ -62,7 +63,8 @@ class _SettingsLogsState extends State<SettingsLogs> {
         return;
       }
       _pendingLiveLogs.add(entry);
-      _liveFlushTimer ??= Timer(const Duration(milliseconds: 120), _flushLiveLogs);
+      _liveFlushTimer ??=
+          Timer(const Duration(milliseconds: 120), _flushLiveLogs);
     });
 
     _clearSubscription = Logger.onClear.listen((_) {
@@ -287,7 +289,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
     final theme = Theme.of(context);
     final color = activeColor ?? theme.colorScheme.primary;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
@@ -298,9 +300,8 @@ class _SettingsLogsState extends State<SettingsLogs> {
               : theme.colorScheme.surfaceVariant.opaque(0.2),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected
-                ? color
-                : theme.colorScheme.outline.withOpacity(0.2),
+            color:
+                isSelected ? color : theme.colorScheme.outline.withOpacity(0.2),
             width: isSelected ? 1.2 : 0.6,
           ),
         ),
@@ -329,9 +330,8 @@ class _SettingsLogsState extends State<SettingsLogs> {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
-                  color: isSelected
-                      ? color
-                      : theme.colorScheme.onSurfaceVariant,
+                  color:
+                      isSelected ? color : theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -492,8 +492,8 @@ class _SettingsLogsState extends State<SettingsLogs> {
     final hasDetails = entry.error != null || entry.stackTrace != null;
     final isExpanded = _expandedEntries.contains(entryKey);
     final isMessageExpanded = _expandedMessages.contains(entryKey);
-    final isLongMessage =
-        '\n'.allMatches(entry.message).length >= 4 || entry.message.length > 220;
+    final isLongMessage = '\n'.allMatches(entry.message).length >= 4 ||
+        entry.message.length > 220;
     final isDesktop = MediaQuery.sizeOf(context).width > 600;
     final h = isDesktop ? 24.0 : 16.0;
 
@@ -574,7 +574,8 @@ class _SettingsLogsState extends State<SettingsLogs> {
                     entry.formattedTimestamp,
                     style: TextStyle(
                       fontSize: 10,
-                      color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+                      color:
+                          theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -664,10 +665,12 @@ class _SettingsLogsState extends State<SettingsLogs> {
                               if (entry.stackTrace != null) {
                                 text.writeln('STACK: ${entry.stackTrace}');
                               }
-                              Clipboard.setData(ClipboardData(text: text.toString()));
+                              Clipboard.setData(
+                                  ClipboardData(text: text.toString()));
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(context.l10n.errorCopiedToClipboard),
+                                  content:
+                                      Text(context.l10n.errorCopiedToClipboard),
                                   duration: const Duration(seconds: 1),
                                 ),
                               );
@@ -764,7 +767,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
       child: Row(
         children: [
           Expanded(
-            child: GestureDetector(
+            child: TvFocusTap(
               onTap: () => setState(() => _showLogcat = false),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -793,7 +796,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: GestureDetector(
+            child: TvFocusTap(
               onTap: () => setState(() => _showLogcat = true),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -874,8 +877,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
                         ? theme.colorScheme.primary
                         : theme.colorScheme.onSurfaceVariant,
                   ),
-                  onPressed: () =>
-                      setState(() => _logcatLive = !_logcatLive),
+                  onPressed: () => setState(() => _logcatLive = !_logcatLive),
                 ),
                 IconButton(
                   tooltip: context.l10n.copyLogs,
@@ -903,7 +905,9 @@ class _SettingsLogsState extends State<SettingsLogs> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: _autoScroll ? context.l10n.autoScrollOn : context.l10n.autoScrollOff,
+                  tooltip: _autoScroll
+                      ? context.l10n.autoScrollOn
+                      : context.l10n.autoScrollOff,
             icon: Icon(
               Icons.vertical_align_bottom_rounded,
               color: _autoScroll

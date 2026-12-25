@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 // ---------------------------------------------------------------------------
 // DiscordMarkdown – main renderer
@@ -570,7 +571,7 @@ class _InlineSpoilerState extends State<InlineSpoiler>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: _toggle,
       child: AnimatedBuilder(
         animation: _controller,
@@ -647,7 +648,7 @@ Widget _buildImageThumbnail(
           maxWidth: targetWidth ?? defaultMaxWidth,
           maxHeight: targetHeight ?? defaultMaxHeight,
         ),
-        child: GestureDetector(
+        child: TvFocusTap(
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(

@@ -24,6 +24,7 @@ import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class AnimeStats extends StatelessWidget {
   final Media data;
@@ -244,7 +245,7 @@ class AnimeStats extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: chips.map((chip) {
-            return GestureDetector(
+            return TvFocusTap(
               onTap: chip.onTap,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -283,7 +284,7 @@ class AnimeStats extends StatelessWidget {
                 
                 return Column(
                   children: [
-                    GestureDetector(
+                    TvFocusTap(
                       onTap: () {
                         navigate(() => NewsPage(media: data, news: snapshot.data!));
                       },
@@ -346,7 +347,7 @@ class AnimeStats extends StatelessWidget {
             if (data.mediaType == ItemType.anime &&
                 data.serviceType != ServicesType.simkl &&
                 data.serviceType != ServicesType.trakt)
-              GestureDetector(
+              TvFocusTap(
                 onTap: () {
                   navigate(() => WatchOrderPage(title: data.title));
                 },
@@ -783,7 +784,7 @@ class AnimeStats extends StatelessWidget {
       itemBuilder: (context, index) {
         final stat = stats[index];
         final onTap = stat['onTap'] as Function?;
-        return GestureDetector(
+        return TvFocusTap(
           onTap: onTap != null ? () => onTap() : null,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -886,7 +887,7 @@ class _CollapsibleBoxState extends State<_CollapsibleBox> with SingleTickerProvi
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: _handleTap,
       child: Container(
         padding: widget.padding,

@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class Ios26PlayerControlTheme extends PlayerControlTheme {
   Ios26PlayerControlTheme();
@@ -101,7 +102,8 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                     padding: const EdgeInsets.only(left: 4),
                                     child: _Ios26CapsuleIconButton(
                                       icon: Icons.airplay_rounded,
-                                      tooltip: controller.airPlayDeviceName.value ??
+                                      tooltip:
+                                          controller.airPlayDeviceName.value ??
                                           'AirPlay',
                                       onPressed: () =>
                                           controller.showAirPlayPicker(),
@@ -134,7 +136,8 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                     icon: controller.isOrientationLocked.value
                                         ? Icons.screen_lock_rotation_rounded
                                         : CupertinoIcons.device_phone_portrait,
-                                    tooltip: controller.isOrientationLocked.value
+                                    tooltip:
+                                        controller.isOrientationLocked.value
                                         ? context.l10n.unlockOrientation
                                         : context.l10n.lockOrientation,
                                     onPressed: () =>
@@ -328,25 +331,26 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                               ),
                                             ),
                                             const SizedBox(width: 8),
-                                            GestureDetector(
+                                            TvFocusTap(
                                               behavior: HitTestBehavior.opaque,
-                                              onTap:
-                                                  controller.toggleTimestampMode,
+                                              onTap: controller
+                                                  .toggleTimestampMode,
                                               child: Obx(() {
-                                                final pos =
-                                                    controller.formattedPlaybackTime;
-                                                final dur =
-                                                    controller.formattedEpisodeDuration;
+                                                final pos = controller
+                                                    .formattedPlaybackTime;
+                                                final dur = controller
+                                                    .formattedEpisodeDuration;
                                                 return Container(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
                                                           horizontal: 8,
                                                           vertical: 3),
                                                   decoration: BoxDecoration(
                                                     color: Colors.black
                                                         .withOpacity(0.35),
                                                     borderRadius:
-                                                        BorderRadius.circular(8),
+                                                        BorderRadius.circular(
+                                                            8),
                                                     border: Border.all(
                                                         color: Colors.white
                                                             .withOpacity(0.15)),
@@ -356,7 +360,8 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                                     style: const TextStyle(
                                                       color: Colors.white,
                                                       fontSize: 12,
-                                                      fontWeight: FontWeight.w600,
+                                                      fontWeight:
+                                                          FontWeight.w600,
                                                       letterSpacing: 0.2,
                                                     ),
                                                   ),
@@ -413,30 +418,41 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                     _Ios26GlassPillButton(
                                       label: context.l10n.episodes,
                                       onPressed: () {
-                                        controller.isTracksPaneOpened.value = false;
-                                        controller.isSpeedPaneOpened.value = false;
-                                        controller.isSyncSubsPaneOpened.value = false;
-                                        controller.isSourcePaneOpened.value = false;
+                                        controller.isTracksPaneOpened.value =
+                                            false;
+                                        controller.isSpeedPaneOpened.value =
+                                            false;
+                                        controller.isSyncSubsPaneOpened.value =
+                                            false;
+                                        controller.isSourcePaneOpened.value =
+                                            false;
                                         controller.isEpisodePaneOpened.value =
-                                            !controller.isEpisodePaneOpened.value;
+                                            !controller
+                                                .isEpisodePaneOpened.value;
                                       },
                                     ),
                                     const SizedBox(width: 8),
                                     _Ios26GlassPillButton(
                                       label: context.l10n.tracks,
                                       onPressed: () {
-                                        controller.isEpisodePaneOpened.value = false;
-                                        controller.isSpeedPaneOpened.value = false;
-                                        controller.isSyncSubsPaneOpened.value = false;
-                                        controller.isSourcePaneOpened.value = false;
+                                        controller.isEpisodePaneOpened.value =
+                                            false;
+                                        controller.isSpeedPaneOpened.value =
+                                            false;
+                                        controller.isSyncSubsPaneOpened.value =
+                                            false;
+                                        controller.isSourcePaneOpened.value =
+                                            false;
                                         controller.isTracksPaneOpened.value =
-                                            !controller.isTracksPaneOpened.value;
+                                            !controller
+                                                .isTracksPaneOpened.value;
                                       },
                                     ),
                                     const SizedBox(width: 8),
                                     Obx(() => _Ios26GlassPillButton(
                                           label: controller.skipButtonLabel,
-                                          onPressed: controller.performSkipAction,
+                                          onPressed:
+                                              controller.performSkipAction,
                                         )),
                                     if (!controller.isOffline.value) ...[
                                       const SizedBox(width: 8),
@@ -471,18 +487,18 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                           icon: CupertinoIcons.timer,
                                           tooltip: context.l10n.syncSubtitles,
                                           onPressed: () {
-                                            controller.isEpisodePaneOpened.value =
-                                                false;
-                                            controller.isTracksPaneOpened.value =
-                                                false;
+                                            controller.isEpisodePaneOpened
+                                                .value = false;
+                                            controller.isTracksPaneOpened
+                                                .value = false;
                                             controller.isSpeedPaneOpened.value =
                                                 false;
-                                            controller.isSourcePaneOpened.value =
-                                                false;
+                                            controller.isSourcePaneOpened
+                                                .value = false;
                                             controller.isSyncSubsPaneOpened
                                                     .value =
-                                                !controller.isSyncSubsPaneOpened
-                                                    .value;
+                                                !controller
+                                                    .isSyncSubsPaneOpened.value;
                                           },
                                         ),
                                         const SizedBox(width: 4),
@@ -499,26 +515,31 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                         icon: CupertinoIcons.speedometer,
                                         tooltip: context.l10n.playbackSpeed,
                                         onPressed: () {
-                                          controller.isEpisodePaneOpened.value = false;
-                                          controller.isTracksPaneOpened.value = false;
-                                          controller.isSpeedPaneOpened.value = false;
-                                          controller.isSourcePaneOpened.value = false;
+                                          controller.isEpisodePaneOpened.value =
+                                              false;
+                                          controller.isTracksPaneOpened.value =
+                                              false;
                                           controller.isSpeedPaneOpened.value =
-                                              !controller.isSpeedPaneOpened.value;
+                                              false;
+                                          controller.isSourcePaneOpened.value =
+                                              false;
+                                          controller.isSpeedPaneOpened.value =
+                                              !controller
+                                                  .isSpeedPaneOpened.value;
                                         },
                                       ),
                                       const SizedBox(width: 4),
                                       _Ios26CapsuleIconButton(
                                         icon: CupertinoIcons.tv,
                                         tooltip: context.l10n.castToDevice,
-                                        onPressed: () =>
-                                            CastDeviceDialog.show(context, controller),
+                                        onPressed: () => CastDeviceDialog.show(
+                                            context, controller),
                                       ),
                                       if (!controller.isNativePlayer) ...[
                                         const SizedBox(width: 4),
                                         _Ios26CapsuleIconButton(
-                                          icon:
-                                              CupertinoIcons.slider_horizontal_3,
+                                          icon: CupertinoIcons
+                                              .slider_horizontal_3,
                                           tooltip: context.l10n.shadersColors,
                                           onPressed: () => controller
                                               .openColorProfileBottomSheet(
@@ -966,7 +987,13 @@ class _Ios26UnlockButtonState extends State<_Ios26UnlockButton>
 
     return Padding(
       padding: EdgeInsets.only(right: isDesktop ? 32 : 16),
-      child: GestureDetector(
+      child: TvFocusTap(
+        onActivate: () {
+          if (_controller.status != AnimationStatus.forward &&
+              _controller.status != AnimationStatus.completed) {
+            _controller.forward();
+          }
+        },
         onTapDown: (_) => _controller.forward(),
         onTapUp: (_) {
           if (_controller.status != AnimationStatus.completed) {
@@ -1013,7 +1040,8 @@ class _Ios26UnlockButtonState extends State<_Ios26UnlockButton>
                     },
                   ),
                   const SizedBox(width: 10),
-                  AnymeXText(context.l10n.holdToUnlock,
+                  AnymeXText(
+                    context.l10n.holdToUnlock,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,

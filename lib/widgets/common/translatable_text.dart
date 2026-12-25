@@ -5,6 +5,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/translation_language_picker.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class TranslatableSynopsis extends StatefulWidget {
   final String text;
@@ -128,7 +129,7 @@ class _TranslatableSynopsisState extends State<TranslatableSynopsis> {
             style: widget.style,
           ),
         const SizedBox(height: 6),
-        GestureDetector(
+        TvFocusTap(
           onTap: _onTap,
           onLongPress: _onLongPress,
           child: Row(

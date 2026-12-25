@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 
 class JsonThemeParseResult {
@@ -550,7 +551,7 @@ class ThemeRenderer {
         );
 
       case 'time_current':
-        return GestureDetector(
+        return TvFocusTap(
           behavior: HitTestBehavior.opaque,
           onTap: controller.toggleTimestampMode,
           child: _makeChipThing(controller.formattedPlaybackTime, item),
@@ -904,7 +905,7 @@ class ThemeRenderer {
 
     return Tooltip(
       message: '${_decoderLabel(current)} → ${_decoderLabel(next)}',
-      child: GestureDetector(
+      child: TvFocusTap(
         onTap: () {
           HapticFeedback.lightImpact();
           settings.hardwareDecoder = next;

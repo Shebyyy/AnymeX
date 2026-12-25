@@ -2,6 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 // Main page animation wrapper - perfect for entire screens
 class PageAnimationWrapper extends StatefulWidget {
@@ -395,7 +396,7 @@ class _PageAnimationDemoState extends State<PageAnimationDemo> {
 
   Widget _buildCard(
       String title, String subtitle, Color color, VoidCallback onTap) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(20),

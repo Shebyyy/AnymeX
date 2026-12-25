@@ -15,6 +15,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class SauceFinderView extends StatefulWidget {
   const SauceFinderView({super.key});
@@ -223,7 +224,7 @@ class _SauceFinderViewState extends State<SauceFinderView> {
   }
 
   Widget _buildUploadArea(ColorScheme colorScheme) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: _pickImage,
       child: Container(
         width: double.infinity,

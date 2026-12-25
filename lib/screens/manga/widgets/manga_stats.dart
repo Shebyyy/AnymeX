@@ -19,6 +19,7 @@ import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:intl/intl.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class MangaStats extends StatefulWidget {
   final Media data;
@@ -393,7 +394,7 @@ class _MangaStatsState extends State<MangaStats> {
     title: context.l10n.others, 
     child: Column(
       children: [
-        GestureDetector(
+        TvFocusTap(
           onTap: () {
             navigate(() => NewsPage(media: widget.data, news: news));
           },
@@ -698,7 +699,7 @@ class _MangaStatsState extends State<MangaStats> {
           spacing: 8,
           runSpacing: 8,
           children: chips.map((chip) {
-            return GestureDetector(
+            return TvFocusTap(
               onTap: chip.onTap,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -852,7 +853,7 @@ class _CollapsibleBoxState extends State<_CollapsibleBox> with SingleTickerProvi
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: _handleTap,
       child: Container(
         padding: widget.padding,

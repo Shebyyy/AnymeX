@@ -9,6 +9,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class UserRecommendationsPage extends StatefulWidget {
   final ReasonUserProfile user;
@@ -276,7 +277,7 @@ class _RecCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final isManga = item.category == 'manga';
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         final tag = 'user-rec-${item.media.id}';
         if (isManga) {

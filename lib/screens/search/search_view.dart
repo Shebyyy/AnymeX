@@ -41,6 +41,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 enum ViewMode { grid, list }
 
@@ -196,8 +197,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       }
     } else {
       _searchServiceType = _serviceHandler.serviceType.value;
-      if (!_searchServiceType.supportsAnime &&
-          initialType == ItemType.anime) {
+      if (!_searchServiceType.supportsAnime && initialType == ItemType.anime) {
         _selectedTypeOverride = ItemType.manga;
       }
     }
@@ -946,7 +946,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
                               width: 44,
                               height: 44,
                               decoration: BoxDecoration(
-                                color: context.colors.surfaceContainerHighest
+                                    color: context
+                                        .colors.surfaceContainerHighest
                                     .opaque(0.35, iReallyMeanIt: true),
                                 shape: BoxShape.circle,
                                 border: Border.all(
@@ -1530,7 +1531,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   }
 
   Widget _buildFilterChip(String text, VoidCallback onRemove) {
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onRemove,
       child: Container(
         margin: const EdgeInsets.only(right: 8),
@@ -1616,9 +1617,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
             item.isResolved = false;
             item.cachedData = null;
             item.cachedError = null;
-            return item.source.methods
-                .search(_lastSearchQuery, 1, [])
-                .then<List<dynamic>>((res) => res.list);
+            return item.source.methods.search(
+                _lastSearchQuery, 1, []).then<List<dynamic>>((res) => res.list);
           },
         );
       },
@@ -1980,7 +1980,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       top: isFirst ? const Radius.circular(30) : const Radius.circular(5),
       bottom: isLast ? const Radius.circular(30) : const Radius.circular(5),
     );
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => _navigateToDetails(media, heroTag),
       onLongPress: () {
         if (media.userStatus == null || media.userStatus!.isEmpty) {
@@ -2216,9 +2216,12 @@ class _MoreOptionsPillContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    return GestureDetector(
-      onTapDown: (details) {
-        final position = details.globalPosition;
+    return TvFocusTap(
+      onTap: () {
+        final box = context.findRenderObject();
+        final position = box is RenderBox && box.hasSize
+            ? box.localToGlobal(Offset(0, box.size.height))
+            : Offset.zero;
         showAnymeXPopupMenu<String>(
           context: context,
           position: position,

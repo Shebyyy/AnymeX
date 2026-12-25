@@ -21,6 +21,7 @@ import 'package:anymex/screens/settings/widgets/history_card_selector.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/media_mode_controller.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 enum HistoryDateFilter {
   all,
@@ -154,7 +155,7 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
 
   Widget _buildSettingsButton(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () => navigate(
         () => CustomListsEditor(type: _mediaModeController.mode),
       ),
@@ -212,7 +213,8 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
     final isDesktop = MediaQuery.sizeOf(context).width > 600;
     final statusBarHeight = MediaQuery.paddingOf(context).top;
     const appBarHeight = kToolbarHeight + 20;
-    final topOffset = statusBarHeight + appBarHeight + (isDesktop ? 62.0 : 58.0);
+    final topOffset =
+        statusBarHeight + appBarHeight + (isDesktop ? 62.0 : 58.0);
     final double bottomPadding =
         isDesktop ? 20.0 : (MediaQuery.paddingOf(context).bottom + 120.0);
     final settingsController = Get.find<Settings>();
@@ -286,7 +288,8 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
                       mainAxisSpacing: 16,
                       crossAxisSpacing: 16,
                       mainAxisExtent: getHistoryCardHeight(
-                        HistoryCardStyle.values[settingsController.historyCardStyle],
+                        HistoryCardStyle
+                            .values[settingsController.historyCardStyle],
                         context,
                       ),
                     ),
@@ -295,12 +298,15 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
                         final item = filtered[index];
                         return AnymeXSpringTransition(
                           enabled: index < 8,
-                          duration: Duration(milliseconds: 350 + (index * 50).clamp(0, 250)),
+                          duration: Duration(
+                              milliseconds: 350 + (index * 50).clamp(0, 250)),
                           child: GestureDetector(
                             onLongPress: () => _deleteItem(item, currentType),
                             child: HistoryCardGate(
-                              data: HistoryModel.fromOfflineMedia(item, currentType),
-                              cardStyle: HistoryCardStyle.values[settingsController.historyCardStyle],
+                              data: HistoryModel.fromOfflineMedia(
+                                  item, currentType),
+                              cardStyle: HistoryCardStyle
+                                  .values[settingsController.historyCardStyle],
                             ),
                           ),
                         );

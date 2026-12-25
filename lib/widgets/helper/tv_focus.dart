@@ -5,48 +5,68 @@ import 'package:get/get.dart';
 
 class TvSelfHighlight extends StatelessWidget {
   final Widget child;
+  final FocusNode? focusNode;
 
-  const TvSelfHighlight({super.key, required this.child});
+  const TvSelfHighlight({
+    super.key,
+    required this.child,
+    this.focusNode,
+  });
 
   @override
   Widget build(BuildContext context) => child;
 }
 
+bool _isSelfHighlightedFocus(BuildContext focusContext, FocusNode? focus) {
+  final marker = focusContext.findAncestorWidgetOfExactType<TvSelfHighlight>();
+  if (marker == null) return false;
+  if (marker.focusNode == null) return true;
+  return marker.focusNode == focus;
+}
+
 class TvFocusTap extends StatelessWidget {
   final VoidCallback? onTap;
+  final VoidCallback? onActivate;
   final VoidCallback? onLongPress;
   final GestureTapDownCallback? onTapDown;
   final GestureTapUpCallback? onTapUp;
   final GestureTapCancelCallback? onTapCancel;
+  final GestureTapCallback? onSecondaryTap;
   final Widget child;
   final bool enabled;
   final bool autofocus;
   final bool ensureVisible;
+  final FocusNode? focusNode;
   final HitTestBehavior behavior;
   final ValueChanged<bool>? onFocusChange;
 
   const TvFocusTap({
     super.key,
     this.onTap,
+    this.onActivate,
     this.onLongPress,
     this.onTapDown,
     this.onTapUp,
     this.onTapCancel,
+    this.onSecondaryTap,
     required this.child,
     this.enabled = true,
     this.autofocus = false,
     this.ensureVisible = true,
-    this.behavior = HitTestBehavior.opaque,
+    this.focusNode,
+    this.behavior = HitTestBehavior.deferToChild,
     this.onFocusChange,
   });
 
   @override
   Widget build(BuildContext context) {
-    final active = enabled && (onTap != null || onLongPress != null);
+    final active =
+        enabled && (onTap != null || onLongPress != null || onActivate != null);
     return Builder(
       builder: (tapContext) => FocusableActionDetector(
         enabled: active,
         autofocus: autofocus,
+        focusNode: focusNode,
         onFocusChange: (focused) {
           if (focused && ensureVisible) {
             Scrollable.ensureVisible(
@@ -60,13 +80,19 @@ class TvFocusTap extends StatelessWidget {
         actions: <Type, Action<Intent>>{
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
-              onTap?.call();
+              (onActivate ?? onTap ?? onLongPress)?.call();
               return null;
             },
           ),
           ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
             onInvoke: (_) {
-              onTap?.call();
+              (onActivate ?? onTap ?? onLongPress)?.call();
+              return null;
+            },
+          ),
+          _TvContextMenuIntent: CallbackAction<_TvContextMenuIntent>(
+            onInvoke: (_) {
+              onLongPress?.call();
               return null;
             },
           ),
@@ -82,6 +108,7 @@ class TvFocusTap extends StatelessWidget {
           onTapDown: enabled ? onTapDown : null,
           onTapUp: enabled ? onTapUp : null,
           onTapCancel: enabled ? onTapCancel : null,
+          onSecondaryTap: enabled ? onSecondaryTap : null,
           child: child,
         ),
       ),
@@ -139,7 +166,29 @@ class _TvFocusHostState extends State<TvFocusHost> {
   }
 
   void _onFocusChanged() {
-    if (_isTv) _scheduleAutoFocus();
+    if (!_isTv) return;
+    _scheduleAutoFocus();
+    _ensureFocusedVisible();
+  }
+
+  void _ensureFocusedVisible() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isTv) return;
+      final focus = FocusManager.instance.primaryFocus;
+      final focusContext = focus?.context;
+      if (focus == null ||
+          focus is FocusScopeNode ||
+          focusContext == null ||
+          !focusContext.mounted ||
+          _isSelfHighlightedFocus(focusContext, focus)) {
+        return;
+      }
+      Scrollable.ensureVisible(
+        focusContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 120),
+      );
+    });
   }
 
   void _scheduleAutoFocus() {
@@ -246,7 +295,7 @@ class _TvFocusOverlayState extends State<TvFocusOverlay> {
         focus == null ||
         focus is FocusScopeNode ||
         focusContext == null ||
-        focusContext.findAncestorWidgetOfExactType<TvSelfHighlight>() != null) {
+        _isSelfHighlightedFocus(focusContext, focus)) {
       if (_rect.value != null) _rect.value = null;
       return;
     }
@@ -265,7 +314,9 @@ class _TvFocusOverlayState extends State<TvFocusOverlay> {
     final rect = topLeft & renderObject.size;
     if (rect.isEmpty ||
         rect.width > overlayBox.size.width ||
-        rect.height > overlayBox.size.height) {
+        rect.height > overlayBox.size.height ||
+        (rect.width >= overlayBox.size.width - 1 &&
+            rect.height >= overlayBox.size.height - 1)) {
       if (_rect.value != null) _rect.value = null;
       return;
     }

@@ -313,6 +313,7 @@ class AnymeXTabBar extends StatelessWidget {
         return MouseRegion(
           cursor: SystemMouseCursors.click,
           child: TvFocusTap(
+            behavior: HitTestBehavior.opaque,
             onTap: onTap,
             onTapDown: (_) => setPressed(true),
             onTapUp: (_) => setPressed(false),

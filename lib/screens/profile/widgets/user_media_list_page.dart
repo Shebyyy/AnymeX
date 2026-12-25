@@ -17,6 +17,7 @@ import 'package:get/get.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 const _animeStandardOrder = [
   'Watching',
@@ -692,7 +693,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                           ),
                         ),
                         if (_searchQuery.isNotEmpty)
-                          GestureDetector(
+                          TvFocusTap(
                             onTap: () {
                               _searchController.clear();
                               setState(() => _searchQuery = '');

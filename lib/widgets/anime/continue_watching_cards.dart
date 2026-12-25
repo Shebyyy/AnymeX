@@ -6,6 +6,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 class ContinueWatchingCard extends StatelessWidget {
   final HistoryModel media;
@@ -99,7 +100,7 @@ class ContinueWatchingCard extends StatelessWidget {
                   Positioned(
                     top: 6,
                     left: 6,
-                    child: GestureDetector(
+                    child: TvFocusTap(
                       onTap: onRemove,
                       child: Container(
                         padding: const EdgeInsets.all(4),

@@ -94,21 +94,18 @@ class UnifiedHistoryCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          AnymexOnTap(
-                            onTap: media.onTap,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                borderRadius:
-                                    BorderRadius.circular(8.multiplyRadius()),
-                                color: colorScheme.primary,
-                              ),
-                              child: AnymeXText(media.formattedEpisodeTitle.toString(),
-                                size: 12,
-                                variant: TextVariant.bold,
-                                color: colorScheme.onPrimary,
-                              ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              borderRadius:
+                                  BorderRadius.circular(8.multiplyRadius()),
+                              color: colorScheme.primary,
+                            ),
+                            child: AnymeXText(media.formattedEpisodeTitle.toString(),
+                              size: 12,
+                              variant: TextVariant.bold,
+                              color: colorScheme.onPrimary,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -133,39 +130,36 @@ class UnifiedHistoryCard extends StatelessWidget {
                               isMarquee: true,
                             ),
                           const Spacer(),
-                          AnymexOnTap(
-                            onTap: media.onTap,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    AnymeXText(media.date!,
-                                      size: 12,
-                                      color:
-                                          colorScheme.onSurface.opaque(0.7, iReallyMeanIt: true),
-                                    ),
-                                    AnymeXText(media.progressText ?? '??',
-                                      size: 12,
-                                      color: colorScheme.primary,
-                                      variant: TextVariant.bold,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: media.calculatedProgress,
-                                    backgroundColor: colorScheme.surfaceVariant,
-                                    color: colorScheme.primary,
-                                    minHeight: 5,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  AnymeXText(media.date!,
+                                    size: 12,
+                                    color:
+                                        colorScheme.onSurface.opaque(0.7, iReallyMeanIt: true),
                                   ),
+                                  AnymeXText(media.progressText ?? '??',
+                                    size: 12,
+                                    color: colorScheme.primary,
+                                    variant: TextVariant.bold,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  value: media.calculatedProgress,
+                                  backgroundColor: colorScheme.surfaceVariant,
+                                  color: colorScheme.primary,
+                                  minHeight: 5,
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -227,21 +221,18 @@ class UnifiedHistoryCardV3 extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      AnymexOnTap(
-                        onTap: media.onTap,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(8.multiplyRadius()),
-                            color: colorScheme.primary,
-                          ),
-                          child: AnymeXText(media.formattedEpisodeTitle ?? '',
-                            size: 12,
-                            variant: TextVariant.bold,
-                            color: colorScheme.onPrimary,
-                          ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          borderRadius:
+                              BorderRadius.circular(8.multiplyRadius()),
+                          color: colorScheme.primary,
+                        ),
+                        child: AnymeXText(media.formattedEpisodeTitle ?? '',
+                          size: 12,
+                          variant: TextVariant.bold,
+                          color: colorScheme.onPrimary,
                         ),
                       ),
                       Container(
@@ -277,32 +268,29 @@ class UnifiedHistoryCardV3 extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   const SizedBox(height: 12),
-                  AnymexOnTap(
-                    onTap: media.onTap,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: media.calculatedProgress,
-                              backgroundColor: colorScheme.surfaceVariant,
-                              color: colorScheme.primary,
-                              minHeight: 6,
-                            ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: media.calculatedProgress,
+                            backgroundColor: colorScheme.surfaceVariant,
+                            color: colorScheme.primary,
+                            minHeight: 6,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        AnymeXText(media.progressText!,
-                          size: 12,
-                          color: colorScheme.primary,
-                          variant: TextVariant.bold,
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnymeXText(media.progressText!,
+                        size: 12,
+                        color: colorScheme.primary,
+                        variant: TextVariant.bold,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -365,23 +353,20 @@ class UnifiedHistoryCardV2 extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      AnymexOnTap(
-                        onTap: media.onTap,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(8.multiplyRadius()),
-                            color: colorScheme.primary,
-                          ),
-                          child: AnymeXText(
-                            media.formattedEpisodeTitle ??
-                                context.l10n.episodeUnknown,
-                            size: 12,
-                            variant: TextVariant.bold,
-                            color: colorScheme.onPrimary,
-                          ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          borderRadius:
+                              BorderRadius.circular(8.multiplyRadius()),
+                          color: colorScheme.primary,
+                        ),
+                        child: AnymeXText(
+                          media.formattedEpisodeTitle ??
+                              context.l10n.episodeUnknown,
+                          size: 12,
+                          variant: TextVariant.bold,
+                          color: colorScheme.onPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -406,9 +391,7 @@ class UnifiedHistoryCardV2 extends StatelessWidget {
                         ),
                       const Spacer(),
                       // Progress indicator
-                      AnymexOnTap(
-                        onTap: media.onTap,
-                        child: Column(
+                      Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
@@ -437,7 +420,6 @@ class UnifiedHistoryCardV2 extends StatelessWidget {
                             ),
                           ],
                         ),
-                      ),
                     ],
                   ),
                 ),

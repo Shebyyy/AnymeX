@@ -10,6 +10,7 @@ import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 /// Out-of-sync banner shown in Freedom Seek mode.
 /// Appears when the member's playback drifts from the host.
@@ -41,7 +42,7 @@ class WatchiumSyncBanner extends StatelessWidget {
         bottom: 100,
         left: 16,
         right: 16,
-        child: GestureDetector(
+        child: TvFocusTap(
           onTap: () {
             try {
               Get.find<WatchiumSyncController>(tag: 'watchiumSync')

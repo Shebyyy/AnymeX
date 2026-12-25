@@ -29,6 +29,7 @@ import 'package:get/get.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/l10n/ui_labels.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 Widget buildMediaStatsSection(
     BuildContext context, MediaDetailsController controller) {
@@ -332,7 +333,7 @@ Widget _chipShell(ColorScheme colors, Widget child, {Color? fill}) {
 }
 
 Widget _moreChip(ColorScheme colors, String label, VoidCallback onTap) {
-  return GestureDetector(
+  return TvFocusTap(
     onTap: onTap,
     child: _chipShell(
       colors,
@@ -1110,7 +1111,7 @@ Widget? buildStudiosCard(BuildContext context, Media media) {
     final isMainStudio = index == 0;
     final textColor = isMainStudio ? colors.primary : colors.onSurface;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () async {
         final studioId = await AnilistData.fetchStudioIdByName(studioName);
         if (studioId != null && context.mounted) {
@@ -1554,7 +1555,7 @@ Widget? buildSeasonsSection(BuildContext context, Media mediaData) {
             ? uiLabel(Get.context!.l10n, 'Read next')
             : uiLabel(Get.context!.l10n, 'Up next'));
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: () {
         navigate(() => MediaDetailsPage(
               media: media,
@@ -1832,7 +1833,7 @@ String _cleanHtml(String? text) {
 Widget buildGenreChip(BuildContext context, String genre, ItemType type) {
   final colors = context.colors;
 
-  return GestureDetector(
+  return TvFocusTap(
     onTap: () {
       navigate(() => SearchPage(
             searchTerm: '',
@@ -1858,7 +1859,7 @@ Widget buildGenreChip(BuildContext context, String genre, ItemType type) {
 Widget buildTagChip(BuildContext context, MediaTag tag, ItemType type) {
   final colors = context.colors;
 
-  return GestureDetector(
+  return TvFocusTap(
     onTap: () {
       navigate(() => SearchPage(
             searchTerm: '',
