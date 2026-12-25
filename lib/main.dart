@@ -80,6 +80,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_splash_screen.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 import 'package:anymex/widgets/non_widgets/settings_sheet.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:app_links/app_links.dart';
@@ -522,7 +523,7 @@ class _MainAppState extends State<MainApp> {
             final isDefaultScale = (userScale - 1.0).abs() < 0.001;
 
             if (PlatformDispatcher.instance.views.length > 1) {
-              if (isDefaultScale) return child;
+              if (isDefaultScale) return TvFocusHost(child: child);
               final mediaQuery = MediaQuery.of(context);
               final clampedMediaQuery = mediaQuery.copyWith(
                 textScaler: TextScaler.linear(
@@ -530,9 +531,11 @@ class _MainAppState extends State<MainApp> {
                       .clamp(0.70, 1.80),
                 ),
               );
-              return MediaQuery(
-                data: clampedMediaQuery,
-                child: child,
+              return TvFocusHost(
+                child: MediaQuery(
+                  data: clampedMediaQuery,
+                  child: child,
+                ),
               );
             }
 
@@ -571,7 +574,7 @@ class _MainAppState extends State<MainApp> {
                   );
 
             if (isDefaultScale) {
-              return content;
+              return TvFocusHost(child: content);
             }
 
             final mediaQuery = MediaQuery.of(context);
@@ -581,9 +584,11 @@ class _MainAppState extends State<MainApp> {
                     .clamp(0.70, 1.80),
               ),
             );
-            return MediaQuery(
-              data: clampedMediaQuery,
-              child: content,
+            return TvFocusHost(
+              child: MediaQuery(
+                data: clampedMediaQuery,
+                child: content,
+              ),
             );
           },
           enableLog: true,

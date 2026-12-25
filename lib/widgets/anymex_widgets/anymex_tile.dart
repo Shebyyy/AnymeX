@@ -7,6 +7,7 @@ import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/anymex_slider_m3.dart';
 import 'package:anymex/widgets/common/custom_tiles.dart';
 import 'package:anymex/widgets/common/tile_icon_shapes.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -413,7 +414,8 @@ class AnymeXTile extends StatelessWidget {
             return StatefulBuilder(
               builder: (context, setButtonState) {
                 const springCurve = Cubic(0.34, 1.56, 0.64, 1.0);
-                return GestureDetector(
+                return TvFocusTap(
+                  enabled: active,
                   onTapDown: active
                       ? (_) => setButtonState(() => pressed = true)
                       : null,
@@ -423,7 +425,7 @@ class AnymeXTile extends StatelessWidget {
                   onTapCancel: active
                       ? () => setButtonState(() => pressed = false)
                       : null,
-                  onTap: active ? tap : null,
+                  onTap: tap,
                   child: AnimatedScale(
                     scale: pressed ? 0.88 : 1.0,
                     duration: Duration(milliseconds: pressed ? 90 : 320),

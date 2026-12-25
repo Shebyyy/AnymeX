@@ -1,4 +1,5 @@
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter/services.dart';
@@ -44,65 +45,69 @@ class AnymexOnTap extends StatelessWidget {
     return Obx(() {
       final isTV = settings.isTV.value;
       if (isTV) {
-        return FocusableActionDetector(
-          actions: <Type, Action<Intent>>{
-            ActivateIntent: CallbackAction<ActivateIntent>(
-              onInvoke: (ActivateIntent intent) => onTap?.call(),
-            ),
-            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-              onInvoke: (ButtonActivateIntent intent) => onTap?.call(),
-            ),
-          },
-          shortcuts: const <ShortcutActivator, Intent>{
-            SingleActivator(LogicalKeyboardKey.contextMenu): _ContextMenuIntent(),
-          },
-          onFocusChange: (bool focused) {
-            if (focused) {
-              Scrollable.ensureVisible(
-                context,
-                alignment: 0.5,
-                duration: const Duration(milliseconds: 100),
-              );
-            }
-          },
-          child: Actions(
+        return TvSelfHighlight(
+          child: FocusableActionDetector(
             actions: <Type, Action<Intent>>{
-              _ContextMenuIntent: CallbackAction<_ContextMenuIntent>(
-                onInvoke: (_) => onLongPress?.call(),
+              ActivateIntent: CallbackAction<ActivateIntent>(
+                onInvoke: (ActivateIntent intent) => onTap?.call(),
+              ),
+              ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+                onInvoke: (ButtonActivateIntent intent) => onTap?.call(),
               ),
             },
-            child: Builder(
-              builder: (BuildContext context) {
-                final bool isFocused = Focus.of(context).hasFocus;
-                return GestureDetector(
-                  onTap: onTap,
-                  onTapUp: onTapUp,
-                  onTapDown: onTapDown,
-                  onTapCancel: onTapCancel,
-                  onLongPress: onLongPress,
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
-                    transformAlignment: Alignment.center,
-                    transform: Matrix4.identity()
-                      ..scale(isFocused ? (scale == 1.0 ? 1.03 : scale) : 1.0),
-                    decoration: BoxDecoration(
-                      borderRadius: borderRadius ?? BorderRadius.circular(12),
-                      color: isFocused
-                          ? (bgColor ?? context.colors.secondaryContainer)
-                          : Colors.transparent,
-                      border: Border.all(
-                        color: isFocused
-                            ? (focusedBorderColor ?? context.colors.primary)
-                            : Colors.transparent,
-                        width: borderWidth,
-                        strokeAlign: BorderSide.strokeAlignOutside,
-                      ),
-                    ),
-                    child: child,
-                  ),
+            shortcuts: const <ShortcutActivator, Intent>{
+              SingleActivator(LogicalKeyboardKey.contextMenu):
+                  _ContextMenuIntent(),
+            },
+            onFocusChange: (bool focused) {
+              if (focused) {
+                Scrollable.ensureVisible(
+                  context,
+                  alignment: 0.5,
+                  duration: const Duration(milliseconds: 100),
                 );
+              }
+            },
+            child: Actions(
+              actions: <Type, Action<Intent>>{
+                _ContextMenuIntent: CallbackAction<_ContextMenuIntent>(
+                  onInvoke: (_) => onLongPress?.call(),
+                ),
               },
+              child: Builder(
+                builder: (BuildContext context) {
+                  final bool isFocused = Focus.of(context).hasFocus;
+                  return GestureDetector(
+                    onTap: onTap,
+                    onTapUp: onTapUp,
+                    onTapDown: onTapDown,
+                    onTapCancel: onTapCancel,
+                    onLongPress: onLongPress,
+                    behavior: HitTestBehavior.opaque,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      transformAlignment: Alignment.center,
+                      transform: Matrix4.identity()
+                        ..scale(
+                            isFocused ? (scale == 1.0 ? 1.03 : scale) : 1.0),
+                      decoration: BoxDecoration(
+                        borderRadius: borderRadius ?? BorderRadius.circular(12),
+                        color: isFocused
+                            ? (bgColor ?? context.colors.secondaryContainer)
+                            : Colors.transparent,
+                        border: Border.all(
+                          color: isFocused
+                              ? (focusedBorderColor ?? context.colors.primary)
+                              : Colors.transparent,
+                          width: borderWidth,
+                          strokeAlign: BorderSide.strokeAlignOutside,
+                        ),
+                      ),
+                      child: child,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         );
@@ -155,58 +160,60 @@ class AnymexOnTapAdv extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
-      onFocusChange: (bool focused) {
-        if (focused) {
-          Scrollable.ensureVisible(
-            context,
-            alignment: 0.5,
-            duration: animationDuration,
-          );
-        }
-      },
-      onKeyEvent: (node, event) {
-        if (event is KeyDownEvent) {
-          final isSelect = event.logicalKey == LogicalKeyboardKey.select ||
-              event.logicalKey == LogicalKeyboardKey.enter ||
-              event.logicalKey == LogicalKeyboardKey.space ||
-              event.logicalKey == LogicalKeyboardKey.numpadEnter ||
-              event.logicalKey == LogicalKeyboardKey.gameButtonA;
-          if (isSelect && onTap != null) {
-            onTap!.call();
-            return KeyEventResult.handled;
-          }
-        }
-        return onKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
-      },
-      child: Builder(
-        builder: (BuildContext context) {
-          final bool isFocused = Focus.of(context).hasFocus;
-          return GestureDetector(
-            onTap: onTap,
-            child: AnimatedContainer(
+    return TvSelfHighlight(
+      child: Focus(
+        onFocusChange: (bool focused) {
+          if (focused) {
+            Scrollable.ensureVisible(
+              context,
+              alignment: 0.5,
               duration: animationDuration,
-              transform: Matrix4.identity()..scale(isFocused ? scale : 1.0),
-              padding:
-                  EdgeInsets.symmetric(vertical: isFocused ? (margin ?? 5) : 0),
-              margin: EdgeInsets.only(left: isFocused ? (margin ?? 5) : 0),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                color: isFocused
-                    ? context.colors.secondaryContainer
-                    : Colors.transparent,
-                border: Border.all(
-                  color: isFocused
-                      ? (focusedBorderColor ?? context.colors.primary)
-                      : Colors.transparent,
-                  width: borderWidth,
-                  strokeAlign: BorderSide.strokeAlignOutside,
-                ),
-              ),
-              child: child,
-            ),
-          );
+            );
+          }
         },
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent) {
+            final isSelect = event.logicalKey == LogicalKeyboardKey.select ||
+                event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.space ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                event.logicalKey == LogicalKeyboardKey.gameButtonA;
+            if (isSelect && onTap != null) {
+              onTap!.call();
+              return KeyEventResult.handled;
+            }
+          }
+          return onKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
+        },
+        child: Builder(
+          builder: (BuildContext context) {
+            final bool isFocused = Focus.of(context).hasFocus;
+            return GestureDetector(
+              onTap: onTap,
+              child: AnimatedContainer(
+                duration: animationDuration,
+                transform: Matrix4.identity()..scale(isFocused ? scale : 1.0),
+                padding: EdgeInsets.symmetric(
+                    vertical: isFocused ? (margin ?? 5) : 0),
+                margin: EdgeInsets.only(left: isFocused ? (margin ?? 5) : 0),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  color: isFocused
+                      ? context.colors.secondaryContainer
+                      : Colors.transparent,
+                  border: Border.all(
+                    color: isFocused
+                        ? (focusedBorderColor ?? context.colors.primary)
+                        : Colors.transparent,
+                    width: borderWidth,
+                    strokeAlign: BorderSide.strokeAlignOutside,
+                  ),
+                ),
+                child: child,
+              ),
+            );
+          },
+        ),
       ),
     );
   }

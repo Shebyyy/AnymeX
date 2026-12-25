@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -311,12 +312,11 @@ class AnymeXTabBar extends StatelessWidget {
 
         return MouseRegion(
           cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: TvFocusTap(
+            onTap: onTap,
             onTapDown: (_) => setPressed(true),
             onTapUp: (_) => setPressed(false),
             onTapCancel: () => setPressed(false),
-            onTap: onTap,
             child: AnimatedScale(
               scale: pressed ? 0.94 : 1,
               duration: const Duration(milliseconds: 200),

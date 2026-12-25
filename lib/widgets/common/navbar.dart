@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/common/navbar/navbar_registry.dart';
@@ -191,7 +192,7 @@ class _NavBarItemState extends State<NavBarItem>
     } else {
       return Container(
         constraints: const BoxConstraints(minWidth: 30),
-        child: GestureDetector(
+        child: TvFocusTap(
           onTap: widget.onTap,
           behavior: HitTestBehavior.opaque,
           child: AnimatedContainer(
@@ -327,7 +328,7 @@ class BlurredContainerItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return GestureDetector(
+    return TvFocusTap(
       onTap: onTap,
       child: Column(
         mainAxisSize: MainAxisSize.min,

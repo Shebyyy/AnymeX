@@ -6,6 +6,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/navbar.dart';
 import 'package:anymex/widgets/common/navbar/navbar_registry.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -340,7 +341,7 @@ class _FloatingPillNavBarState extends State<_FloatingPillNavBar>
                                 isVertical: false,
                               ),
                             ),
-                            child: GestureDetector(
+                            child: TvFocusTap(
                               onTap: () => widget.items[index].onTap(index),
                               behavior: HitTestBehavior.opaque,
                               child: _FloatingPillNavItem(

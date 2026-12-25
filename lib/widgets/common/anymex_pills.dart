@@ -1,6 +1,7 @@
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 import 'package:flutter/material.dart';
 
 enum PillStyle { connective, standalone, expressive, expressiveAlt }
@@ -198,11 +199,11 @@ class AnymeXPills extends StatelessWidget {
         final duration = Duration(milliseconds: isPressed ? 110 : 420);
         final curve = isPressed ? Curves.easeOutCubic : springCurve;
 
-        return GestureDetector(
+        return TvFocusTap(
+          onTap: item.onTap,
           onTapDown: (_) => setPillState(() => isPressed = true),
           onTapUp: (_) => setPillState(() => isPressed = false),
           onTapCancel: () => setPillState(() => isPressed = false),
-          onTap: item.onTap,
           child: AnimatedScale(
             scale: isPressed ? 0.94 : 1.0,
             duration: duration,

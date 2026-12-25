@@ -163,8 +163,7 @@ class AnymeXSliderM3 extends StatelessWidget {
         padding: EdgeInsets.zero,
       ),
       child: Slider(
-        focusNode:
-            focusNode ?? FocusNode(canRequestFocus: false, skipTraversal: true),
+        focusNode: focusNode,
         value: value,
         secondaryTrackValue: secondaryTrackValue,
         onChanged: onChanged,

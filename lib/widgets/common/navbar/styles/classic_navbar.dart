@@ -6,6 +6,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/navbar.dart';
 import 'package:anymex/widgets/common/navbar/navbar_registry.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -285,7 +286,7 @@ class _ClassicNavBarState extends State<_ClassicNavBar>
                         final item = widget.items[index];
                         final isSelected = widget.currentIndex == index;
                         return Expanded(
-                          child: GestureDetector(
+                          child: TvFocusTap(
                             onTap: () => item.onTap(index),
                             behavior: HitTestBehavior.opaque,
                             child: _ClassicMobileNavItem(

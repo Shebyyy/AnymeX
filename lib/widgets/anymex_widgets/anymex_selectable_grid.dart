@@ -1,5 +1,6 @@
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 import 'package:flutter/material.dart';
 
 class AnymeXGridItem<T> {
@@ -181,7 +182,7 @@ class _SelectableGridCellState<T> extends State<_SelectableGridCell<T>> {
         ? colors.onPrimary.opaque(0.8, iReallyMeanIt: true)
         : colors.onSurfaceVariant;
 
-    return GestureDetector(
+    return TvFocusTap(
       onTapDown: (_) => setState(() => _isPressed = true),
       onTapUp: (_) => setState(() => _isPressed = false),
       onTapCancel: () => setState(() => _isPressed = false),

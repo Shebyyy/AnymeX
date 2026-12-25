@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_focus.dart';
 
 abstract class AnymeXMenuEntry<T> {
   const AnymeXMenuEntry();
@@ -123,10 +124,10 @@ class AnymeXPopupMenuButton<T> extends StatelessWidget {
     return Builder(
       builder: (btnContext) {
         if (child != null) {
-          return GestureDetector(
+          return TvFocusTap(
             onTap: () => _openMenu(btnContext),
             behavior: HitTestBehavior.opaque,
-            child: child,
+            child: child!,
           );
         }
 
