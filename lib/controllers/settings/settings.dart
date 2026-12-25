@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 
 import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/database/data_keys/keys.dart';
-import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/custom_card_style.dart';

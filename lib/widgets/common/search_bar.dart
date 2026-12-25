@@ -68,8 +68,9 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
           if (!settings.isTV.value || event is! KeyDownEvent) {
             return KeyEventResult.ignored;
           }
-          final text = widget.controller.text;
-          final selection = widget.controller.selection;
+          final controller = widget.controller;
+          final text = controller?.text ?? '';
+          final selection = controller?.selection;
           if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
             return node.focusInDirection(TraversalDirection.up)
                 ? KeyEventResult.handled
@@ -79,12 +80,14 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
                 ? KeyEventResult.handled
                 : KeyEventResult.ignored;
           } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
-              (text.isEmpty || selection.baseOffset <= 0)) {
+              (text.isEmpty ||
+                  (selection != null && selection.baseOffset <= 0))) {
             return node.focusInDirection(TraversalDirection.left)
                 ? KeyEventResult.handled
                 : KeyEventResult.ignored;
           } else if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
-              (text.isEmpty || selection.baseOffset >= text.length)) {
+              (text.isEmpty ||
+                  (selection != null && selection.baseOffset >= text.length))) {
             return node.focusInDirection(TraversalDirection.right)
                 ? KeyEventResult.handled
                 : KeyEventResult.ignored;
