@@ -83,7 +83,7 @@ class _ExternalSyncQrPageState extends State<ExternalSyncQrPage> {
       headerTitle: title,
       body: Builder(
         builder: (ctx) => SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, AnymeXHeaderScope.of(ctx), 16, 28),
+          padding: EdgeInsets.fromLTRB(16, AnymeXHeaderScope.of(ctx), 16, 32),
           child: AnymeXContainer(
             padding: const EdgeInsets.all(20),
             radius: 24,

@@ -988,7 +988,7 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
       headerTitle: context.l10n.accountSyncTitle,
       body: Builder(
         builder: (ctx) => SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, AnymeXHeaderScope.of(ctx), 16, 28),
+          padding: EdgeInsets.fromLTRB(16, AnymeXHeaderScope.of(ctx), 16, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
