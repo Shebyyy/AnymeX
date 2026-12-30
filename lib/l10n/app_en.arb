@@ -9425,5 +9425,7 @@
   "pinMustBeDigits": "PIN must be 4 digits",
   "deleteProfile": "Delete Profile",
   "deleteProfileConfirm": "Delete this profile and all its local data?",
-  "maxProfilesReached": "Maximum of 6 profiles reached"
+  "maxProfilesReached": "Maximum of 6 profiles reached",
+  "removePhoto": "Remove photo",
+  "setupProfileTitle": "Set up your profile"
 }

@@ -55,7 +55,8 @@ class Settings extends GetxController {
   final readerControlThemeRx = 'default'.obs;
   final chapterStyleRx = 'expressive'.obs;
   final entryTileModeRx = 'detailed'.obs;
-  late final Rx<CardCustomization> customCardStyleRx;
+  final Rx<CardCustomization> customCardStyleRx =
+      const CardCustomization().obs;
 
   CardCustomization get customCardStyle => customCardStyleRx.value;
   CardCustomization get cardCustomization => customCardStyleRx.value;
@@ -226,7 +227,7 @@ class Settings extends GetxController {
             CardCustomization.fromJson(jsonDecode(savedCardStyleJson));
       } catch (_) {}
     }
-    customCardStyleRx = Rx<CardCustomization>(initialCustomStyle);
+    customCardStyleRx.value = initialCustomStyle;
 
     useAlternateTitle.value = General.useAlternateTitle.get<bool>(false);
     titleLanguageOverride.value =

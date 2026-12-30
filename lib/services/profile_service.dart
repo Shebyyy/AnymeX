@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:anymex/database/database.dart';
 import 'package:anymex/models/profile/user_profile.dart';
@@ -16,11 +17,13 @@ class ProfileService {
   static final RxList<UserProfile> profiles = <UserProfile>[].obs;
   static final RxInt activeProfileIdRx = 1.obs;
   static final RxBool rememberLastProfileRx = false.obs;
+  static final RxBool onboardingCompletedRx = false.obs;
   static final RxBool isLoaded = false.obs;
   static Directory? _dbDir;
 
   static int get activeProfileId => activeProfileIdRx.value;
   static bool get rememberLastProfile => rememberLastProfileRx.value;
+  static bool get onboardingCompleted => onboardingCompletedRx.value;
   static bool get hasMultipleProfiles => profiles.length > 1;
   static bool get canAddProfile => profiles.length < kMaxProfiles;
 
@@ -75,6 +78,7 @@ class ProfileService {
       ]);
       activeProfileIdRx.value = 1;
       rememberLastProfileRx.value = false;
+      onboardingCompletedRx.value = false;
       isLoaded.value = true;
       await _persist();
       return;
@@ -107,6 +111,8 @@ class ProfileService {
           : list.first.id;
       rememberLastProfileRx.value =
           (map['rememberLastProfile'] as bool?) ?? false;
+      onboardingCompletedRx.value =
+          (map['onboardingCompleted'] as bool?) ?? false;
       isLoaded.value = true;
     } catch (_) {
       profiles.assignAll([
@@ -119,6 +125,7 @@ class ProfileService {
       ]);
       activeProfileIdRx.value = 1;
       rememberLastProfileRx.value = false;
+      onboardingCompletedRx.value = true;
       isLoaded.value = true;
     }
   }
@@ -128,6 +135,7 @@ class ProfileService {
     final payload = jsonEncode({
       'activeProfileId': activeProfileIdRx.value,
       'rememberLastProfile': rememberLastProfileRx.value,
+      'onboardingCompleted': onboardingCompletedRx.value,
       'profiles': profiles.map((p) => p.toJson()).toList(),
     });
     final tmp = File('${file.path}.tmp');
@@ -141,10 +149,47 @@ class ProfileService {
     await _persist();
   }
 
+  static Future<void> completeOnboarding() async {
+    if (onboardingCompletedRx.value) return;
+    onboardingCompletedRx.value = true;
+    await _persist();
+  }
+
+  static Future<String> saveLocalAvatar({
+    required int profileId,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    _dbDir ??= await Database().getDatabaseDirectory();
+    final avatarsDir = Directory(path.join(_dbDir!.path, 'profile_avatars'));
+    if (!await avatarsDir.exists()) {
+      await avatarsDir.create(recursive: true);
+    }
+    final dot = fileName.lastIndexOf('.');
+    final ext = dot >= 0 ? fileName.substring(dot) : '.png';
+    final target = File(path.join(
+      avatarsDir.path,
+      'profile_${profileId}_${DateTime.now().millisecondsSinceEpoch}$ext',
+    ));
+    await target.writeAsBytes(bytes, flush: true);
+    return target.path;
+  }
+
+  static Future<void> deleteLocalAvatarFile(String? filePath) async {
+    if (filePath == null || filePath.isEmpty) return;
+    try {
+      final f = File(filePath);
+      if (await f.exists()) {
+        await f.delete();
+      }
+    } catch (_) {}
+  }
+
   static Future<UserProfile?> createProfile({
     required String name,
     required String avatarColorHex,
     String? avatarUrl,
+    String? localAvatarPath,
     String? pin,
   }) async {
     if (!canAddProfile) return null;
@@ -166,6 +211,7 @@ class ProfileService {
       name: name.trim().isNotEmpty ? name.trim() : 'Profile $nextId',
       avatarColorHex: avatarColorHex,
       avatarUrl: cleanUrl != null && cleanUrl.isNotEmpty ? cleanUrl : null,
+      localAvatarPath: localAvatarPath,
       pinSalt: salt,
       pinHash: hash,
       createdAt: DateTime.now().toUtc().toIso8601String(),
@@ -183,19 +229,29 @@ class ProfileService {
     required String avatarColorHex,
     String? avatarUrl,
     bool clearAvatarUrl = false,
+    String? localAvatarPath,
+    bool clearLocalAvatarPath = false,
     String? newPin,
     bool clearPin = false,
   }) async {
     final idx = profiles.indexWhere((p) => p.id == id);
     if (idx == -1) return;
 
+    final previousLocal = profiles[idx].localAvatarPath;
     var updated = profiles[idx].copyWith(
       name: name.trim().isNotEmpty ? name.trim() : profiles[idx].name,
       avatarColorHex: avatarColorHex,
       avatarUrl: avatarUrl?.trim(),
       clearAvatarUrl: clearAvatarUrl ||
           (avatarUrl != null && avatarUrl.trim().isEmpty),
+      localAvatarPath: localAvatarPath,
+      clearLocalAvatarPath: clearLocalAvatarPath,
     );
+
+    if (clearLocalAvatarPath ||
+        (localAvatarPath != null && localAvatarPath != previousLocal)) {
+      await deleteLocalAvatarFile(previousLocal);
+    }
 
     if (clearPin) {
       updated = updated.copyWith(clearPin: true);
@@ -222,11 +278,13 @@ class ProfileService {
     if (idx == -1) return false;
 
     final wasActive = activeProfileIdRx.value == id;
+    final oldLocalAvatar = profiles[idx].localAvatarPath;
     profiles.removeAt(idx);
     if (wasActive) {
       activeProfileIdRx.value = profiles.first.id;
     }
     await _persist();
+    await deleteLocalAvatarFile(oldLocalAvatar);
 
     try {
       _dbDir ??= await Database().getDatabaseDirectory();

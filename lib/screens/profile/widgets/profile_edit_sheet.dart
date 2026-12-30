@@ -1,16 +1,22 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/profile/user_profile.dart';
 import 'package:anymex/screens/profile/widgets/pin_entry_dialog.dart';
+import 'package:anymex/services/image_upload_service.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 class ProfileEditSheet extends StatefulWidget {
   final UserProfile? profile;
@@ -40,8 +46,9 @@ class ProfileEditSheet extends StatefulWidget {
 
 class _ProfileEditSheetState extends State<ProfileEditSheet> {
   late final TextEditingController _nameController;
-  late final TextEditingController _avatarUrlController;
   late String _selectedColor;
+  PickedImage? _pickedImage;
+  bool _clearPhoto = false;
   String? _pendingPin;
   bool _clearPin = false;
   bool _saving = false;
@@ -50,12 +57,21 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
   bool get _effectiveHasPin =>
       !_clearPin && (_pendingPin != null || (widget.profile?.hasPin ?? false));
 
+  bool get _hasAnyPhoto {
+    if (_clearPhoto) return false;
+    if (_pickedImage != null) return true;
+    final local = widget.profile?.localAvatarPath;
+    if (local != null && local.isNotEmpty && File(local).existsSync()) {
+      return true;
+    }
+    final url = widget.profile?.avatarUrl;
+    return url != null && url.isNotEmpty;
+  }
+
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.profile?.name ?? '');
-    _avatarUrlController =
-        TextEditingController(text: widget.profile?.avatarUrl ?? '');
     _selectedColor = widget.profile?.avatarColorHex ??
         kProfileColors[ProfileService.profiles.length % kProfileColors.length];
   }
@@ -63,37 +79,103 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
   @override
   void dispose() {
     _nameController.dispose();
-    _avatarUrlController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAvatar() async {
+    try {
+      final image = await PickedImageReader.pick();
+      if (image == null || !mounted) return;
+      setState(() {
+        _pickedImage = image;
+        _clearPhoto = false;
+      });
+    } on ImageAttachmentException catch (e) {
+      if (mounted) {
+        snackBar(ImageAttachmentHelper.message(e, context.l10n));
+      }
+    } catch (_) {
+      if (mounted) {
+        snackBar(context.l10n.imageAttachmentFailed);
+      }
+    }
+  }
+
+  void _uploadAvatarInBackground(int profileId, PickedImage image) {
+    unawaited(() async {
+      try {
+        final outcome = await ImageUploader.shared.upload(
+          image.bytes,
+          image.fileName,
+          image.mimeType,
+        );
+        final current = ProfileService.profiles.firstWhereOrNull(
+          (p) => p.id == profileId,
+        );
+        if (current == null) return;
+        await ProfileService.updateProfile(
+          id: profileId,
+          name: current.name,
+          avatarColorHex: current.avatarColorHex,
+          avatarUrl: outcome.url,
+          localAvatarPath: current.localAvatarPath,
+        );
+      } catch (_) {}
+    }());
   }
 
   Future<void> _handleSave() async {
     if (_saving) return;
     setState(() => _saving = true);
     final name = _nameController.text.trim();
-    final avatarUrl = _avatarUrlController.text.trim();
+    final picked = _pickedImage;
 
     if (_isEditing) {
+      final id = widget.profile!.id;
+      String? localPath;
+      if (picked != null) {
+        localPath = await ProfileService.saveLocalAvatar(
+          profileId: id,
+          bytes: picked.bytes,
+          fileName: picked.fileName,
+        );
+      }
       await ProfileService.updateProfile(
-        id: widget.profile!.id,
+        id: id,
         name: name.isNotEmpty ? name : widget.profile!.name,
         avatarColorHex: _selectedColor,
-        avatarUrl: avatarUrl,
-        clearAvatarUrl: avatarUrl.isEmpty,
+        clearAvatarUrl: _clearPhoto,
+        localAvatarPath: localPath,
+        clearLocalAvatarPath: _clearPhoto,
         newPin: _pendingPin,
         clearPin: _clearPin,
       );
+      if (picked != null) {
+        _uploadAvatarInBackground(id, picked);
+      }
     } else {
       final created = await ProfileService.createProfile(
         name: name.isNotEmpty
             ? name
             : 'Profile ${ProfileService.profiles.length + 1}',
         avatarColorHex: _selectedColor,
-        avatarUrl: avatarUrl.isNotEmpty ? avatarUrl : null,
         pin: _pendingPin,
       );
-      if (created == null && mounted) {
-        snackBar(context.l10n.maxProfilesReached);
+      if (created == null) {
+        if (mounted) snackBar(context.l10n.maxProfilesReached);
+      } else if (picked != null) {
+        final localPath = await ProfileService.saveLocalAvatar(
+          profileId: created.id,
+          bytes: picked.bytes,
+          fileName: picked.fileName,
+        );
+        await ProfileService.updateProfile(
+          id: created.id,
+          name: created.name,
+          avatarColorHex: created.avatarColorHex,
+          localAvatarPath: localPath,
+        );
+        _uploadAvatarInBackground(created.id, picked);
       }
     }
 
@@ -134,6 +216,48 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
     });
   }
 
+  Widget _buildAvatarPreview(Color previewColor, String displayName) {
+    if (!_clearPhoto && _pickedImage != null) {
+      return Image.memory(
+        _pickedImage!.bytes,
+        width: 84,
+        height: 84,
+        fit: BoxFit.cover,
+      );
+    }
+    final localPath = widget.profile?.localAvatarPath;
+    if (!_clearPhoto &&
+        localPath != null &&
+        localPath.isNotEmpty &&
+        File(localPath).existsSync()) {
+      return Image.file(
+        File(localPath),
+        width: 84,
+        height: 84,
+        fit: BoxFit.cover,
+      );
+    }
+    final remoteUrl = widget.profile?.avatarUrl;
+    if (!_clearPhoto && remoteUrl != null && remoteUrl.isNotEmpty) {
+      return AnymeXImage(
+        imageUrl: remoteUrl,
+        width: 84,
+        height: 84,
+        fit: BoxFit.cover,
+      );
+    }
+    return Center(
+      child: AnymeXText(
+        displayName.isNotEmpty
+            ? displayName.characters.first.toUpperCase()
+            : '?',
+        size: 32,
+        variant: TextVariant.bold,
+        color: Colors.white,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -152,19 +276,47 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
           ),
           const SizedBox(height: 16),
           Center(
-            child: AnymeXShape(
-              size: 72,
-              color: previewColor,
-              child: Center(
-                child: AnymeXText(
-                  displayName.isNotEmpty
-                      ? displayName.characters.first.toUpperCase()
-                      : '?',
-                  size: 28,
-                  variant: TextVariant.bold,
-                  color: Colors.white,
+            child: Column(
+              children: [
+                GestureDetector(
+                  onTap: _pickAvatar,
+                  child: Stack(
+                    children: [
+                      AnymeXShape(
+                        size: 84,
+                        color: previewColor,
+                        child: _buildAvatarPreview(previewColor, displayName),
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: AnymeXContainer(
+                          padding: const EdgeInsets.all(6),
+                          color: colors.primaryContainer,
+                          shape: BoxShape.circle,
+                          child: Icon(
+                            Icons.photo_camera_rounded,
+                            size: 16,
+                            color: colors.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                if (_hasAnyPhoto)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _pickedImage = null;
+                      _clearPhoto = true;
+                    }),
+                    child: AnymeXText(
+                      context.l10n.removePhoto,
+                      size: 12,
+                      color: colors.error,
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -177,29 +329,6 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
               fillColor: colors.surfaceContainerHigh,
               prefixIcon: Icon(
                 Icons.person_rounded,
-                size: 19,
-                color: colors.onSurfaceVariant,
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 14,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _avatarUrlController,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(
-              hintText: context.l10n.customAvatarUrl,
-              filled: true,
-              fillColor: colors.surfaceContainerHigh,
-              prefixIcon: Icon(
-                Icons.image_rounded,
                 size: 19,
                 color: colors.onSurfaceVariant,
               ),

@@ -24,6 +24,7 @@ class UserProfile {
   final String name;
   final String avatarColorHex;
   final String? avatarUrl;
+  final String? localAvatarPath;
   final String? pinSalt;
   final String? pinHash;
   final String createdAt;
@@ -33,6 +34,7 @@ class UserProfile {
     required this.name,
     this.avatarColorHex = '#1E88E5',
     this.avatarUrl,
+    this.localAvatarPath,
     this.pinSalt,
     this.pinHash,
     this.createdAt = '',
@@ -50,6 +52,8 @@ class UserProfile {
     String? avatarColorHex,
     String? avatarUrl,
     bool clearAvatarUrl = false,
+    String? localAvatarPath,
+    bool clearLocalAvatarPath = false,
     String? pinSalt,
     String? pinHash,
     bool clearPin = false,
@@ -60,6 +64,9 @@ class UserProfile {
       name: name ?? this.name,
       avatarColorHex: avatarColorHex ?? this.avatarColorHex,
       avatarUrl: clearAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
+      localAvatarPath: clearLocalAvatarPath
+          ? null
+          : (localAvatarPath ?? this.localAvatarPath),
       pinSalt: clearPin ? null : (pinSalt ?? this.pinSalt),
       pinHash: clearPin ? null : (pinHash ?? this.pinHash),
       createdAt: createdAt ?? this.createdAt,
@@ -72,6 +79,7 @@ class UserProfile {
       'name': name,
       'avatarColorHex': avatarColorHex,
       'avatarUrl': avatarUrl,
+      'localAvatarPath': localAvatarPath,
       'pinSalt': pinSalt,
       'pinHash': pinHash,
       'createdAt': createdAt,
@@ -90,6 +98,10 @@ class UserProfile {
       avatarUrl: (json['avatarUrl'] as String?)?.trim().isNotEmpty == true
           ? (json['avatarUrl'] as String).trim()
           : null,
+      localAvatarPath:
+          (json['localAvatarPath'] as String?)?.trim().isNotEmpty == true
+              ? (json['localAvatarPath'] as String).trim()
+              : null,
       pinSalt: json['pinSalt'] as String?,
       pinHash: json['pinHash'] as String?,
       createdAt: (json['createdAt'] as String?) ?? '',

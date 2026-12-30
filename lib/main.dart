@@ -522,13 +522,18 @@ class _MainAppState extends State<MainApp> {
           darkTheme: themeCtrl.darkTheme,
           themeMode: themeCtrl.themeMode,
           home: _showMainApp
-              ? ((ProfileService.hasMultipleProfiles &&
+              ? (!ProfileService.onboardingCompleted ||
+                      (ProfileService.hasMultipleProfiles &&
                           !ProfileService.rememberLastProfile &&
                           !_profileGatePassed) ||
                       (ProfileService.activeProfile.hasPin &&
                           !_profileGatePassed)
                   ? ProfileSelectionScreen(
+                      isOnboarding: !ProfileService.onboardingCompleted,
                       onProfileSelected: (profile) async {
+                        if (!ProfileService.onboardingCompleted) {
+                          await ProfileService.completeOnboarding();
+                        }
                         if (profile.id != ProfileService.activeProfileId) {
                           await switchAppProfile(profile.id);
                         }
