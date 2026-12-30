@@ -5,7 +5,6 @@ import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
@@ -152,13 +151,37 @@ class _ExternalSyncQrPageState extends State<ExternalSyncQrPage> {
           maxLines: 4,
         ),
         const SizedBox(height: 16),
-        AnymeXTextField(
+        TextField(
           controller: _codeController,
           autofocus: true,
           textCapitalization: TextCapitalization.characters,
-          hintText: context.l10n.enterQrCode,
-          prefixIcon: Icons.qr_code_rounded,
           keyboardType: TextInputType.number,
+          style: TextStyle(color: colors.onSurface, fontSize: 14),
+          decoration: InputDecoration(
+            hintText: context.l10n.enterQrCode,
+            hintStyle: TextStyle(
+              color: colors.onSurfaceVariant.opaque(0.5),
+              fontSize: 13,
+            ),
+            prefixIcon: Icon(Icons.qr_code_rounded,
+                size: 20, color: colors.onSurfaceVariant),
+            filled: true,
+            fillColor: colors.surfaceContainerHighest.opaque(0.3),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: colors.outline.opaque(0.2)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: colors.outline.opaque(0.2)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: colors.primary, width: 1.5),
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         AnymeXButton(

@@ -1,7 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -25,21 +24,25 @@ class PinEntryDialog {
       contentWidget: StatefulBuilder(
         builder: (ctx, setState) {
           updateDialog = setState;
-          return AnymeXTextField(
+          return TextField(
             controller: pinController,
             autofocus: true,
             obscureText: true,
             maxLength: 4,
-            errorText: error,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            hintText: ctx.l10n.enterPinHint,
-            prefixIcon: Icons.lock_rounded,
             onChanged: (_) {
               if (error != null) {
                 setState(() => error = null);
               }
             },
+            decoration: InputDecoration(
+              hintText: ctx.l10n.enterPinHint,
+              errorText: error,
+              prefixIcon: const Icon(Icons.lock_rounded),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           );
         },
       ),
@@ -71,21 +74,25 @@ class PinEntryDialog {
       contentWidget: StatefulBuilder(
         builder: (ctx, setState) {
           updateDialog = setState;
-          return AnymeXTextField(
+          return TextField(
             controller: pinController,
             autofocus: true,
             obscureText: true,
             maxLength: 4,
-            errorText: error,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            hintText: ctx.l10n.enterPinHint,
-            prefixIcon: Icons.lock_rounded,
             onChanged: (_) {
               if (error != null) {
                 setState(() => error = null);
               }
             },
+            decoration: InputDecoration(
+              hintText: ctx.l10n.enterPinHint,
+              errorText: error,
+              prefixIcon: const Icon(Icons.lock_rounded),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           );
         },
       ),

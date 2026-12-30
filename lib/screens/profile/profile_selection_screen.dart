@@ -16,7 +16,6 @@ import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
@@ -218,11 +217,15 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  AnymeXTextField(
+                  TextField(
                     controller: _onboardNameController,
                     onChanged: (_) => setState(() {}),
-                    hintText: context.l10n.profileName,
-                    prefixIcon: Icons.person_rounded,
+                    decoration: InputDecoration(
+                      hintText: context.l10n.profileName,
+                      prefixIcon: const Icon(Icons.person_rounded),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Wrap(

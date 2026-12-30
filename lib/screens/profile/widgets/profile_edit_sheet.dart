@@ -15,7 +15,6 @@ import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -335,10 +334,14 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          AnymeXTextField(
+          TextField(
             controller: _nameController,
-            hintText: context.l10n.profileName,
-            prefixIcon: Icons.person_rounded,
+            decoration: InputDecoration(
+              hintText: context.l10n.profileName,
+              prefixIcon: const Icon(Icons.person_rounded),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           ),
           const SizedBox(height: 16),
           AnymeXText(

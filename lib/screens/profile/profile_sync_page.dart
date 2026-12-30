@@ -21,7 +21,6 @@ import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
@@ -46,6 +45,8 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
   final Map<String, String> _fieldErrors = {};
   bool _isSignUp = false;
   bool _busy = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirm = true;
   SyncBackend _backendTab = SyncBackend.ourCloud;
   SyncHandoffDirection? _pendingHandoffDirection;
 
@@ -68,12 +69,6 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
-  }
-
-  void _clearFieldError(String field) {
-    if (_fieldErrors.containsKey(field)) {
-      setState(() => _fieldErrors.remove(field));
-    }
   }
 
   void _showSyncError(SyncError error, {Map<String, String>? fields}) {
@@ -211,11 +206,12 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
       title: context.l10n.editUsername,
       confirmText: context.l10n.actionSave,
       cancelText: context.l10n.actionCancel,
-      contentWidget: AnymeXTextField(
+      contentWidget: _buildField(
+        context,
         controller: ctrl,
         autofocus: true,
-        hintText: context.l10n.usernameLabel,
-        prefixIcon: Icons.alternate_email_rounded,
+        label: context.l10n.usernameLabel,
+        icon: Icons.alternate_email_rounded,
       ),
       onConfirm: () => saved = true,
     ).show(context);
@@ -242,12 +238,13 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
       title: context.l10n.changeEmail,
       confirmText: context.l10n.actionSave,
       cancelText: context.l10n.actionCancel,
-      contentWidget: AnymeXTextField(
+      contentWidget: _buildField(
+        context,
         controller: ctrl,
         autofocus: true,
         keyboardType: TextInputType.emailAddress,
-        hintText: context.l10n.changeEmailHint,
-        prefixIcon: Icons.email_rounded,
+        label: context.l10n.changeEmailHint,
+        icon: Icons.email_rounded,
       ),
       onConfirm: () => saved = true,
     ).show(context);
@@ -281,11 +278,12 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
       title: context.l10n.customServerUrl,
       confirmText: context.l10n.saveServerUrl,
       cancelText: context.l10n.actionCancel,
-      contentWidget: AnymeXTextField(
+      contentWidget: _buildField(
+        context,
         controller: ctrl,
         keyboardType: TextInputType.url,
-        hintText: PocketBaseSyncService.defaultServerUrl,
-        prefixIcon: Icons.dns_rounded,
+        label: PocketBaseSyncService.defaultServerUrl,
+        icon: Icons.dns_rounded,
       ),
       onConfirm: () => saved = true,
     ).show(context);
@@ -688,6 +686,56 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     );
   }
 
+  Widget _buildField(
+    BuildContext context, {
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    TextInputType? keyboardType,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    bool autofocus = false,
+    bool obscureText = false,
+    Widget? suffixIcon,
+    List<String>? autofillHints,
+    String? errorText,
+    ValueChanged<String>? onChanged,
+  }) {
+    final colors = context.colors;
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
+      autofocus: autofocus,
+      obscureText: obscureText,
+      autofillHints: autofillHints,
+      onChanged: onChanged,
+      style: TextStyle(color: colors.onSurface, fontSize: 14),
+      decoration: InputDecoration(
+        labelText: label,
+        errorText: errorText,
+        labelStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+        prefixIcon: Icon(icon, size: 20, color: colors.onSurfaceVariant),
+        suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: colors.surfaceContainerHighest.opaque(0.3),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.outline.opaque(0.2)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.outline.opaque(0.2)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.primary, width: 1.5),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSignedOutView(BuildContext context) {
     final colors = context.colors;
 
@@ -757,49 +805,69 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
               ),
               const SizedBox(height: 14),
               if (_isSignUp) ...[
-                AnymeXTextField(
+                _buildField(
+                  context,
                   controller: _usernameController,
-                  hintText: context.l10n.usernameLabel,
-                  prefixIcon: Icons.alternate_email_rounded,
+                  label: context.l10n.usernameLabel,
+                  icon: Icons.alternate_email_rounded,
                   errorText: _fieldErrors['username'],
                   autofillHints: const [AutofillHints.username],
-                  onChanged: (_) => _clearFieldError('username'),
                 ),
                 const SizedBox(height: 10),
               ],
-              AnymeXTextField(
+              _buildField(
+                context,
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                hintText: context.l10n.emailAddress,
-                prefixIcon: Icons.email_rounded,
+                label: context.l10n.emailAddress,
+                icon: Icons.email_rounded,
                 errorText: _fieldErrors['email'],
                 autofillHints: const [AutofillHints.email],
-                onChanged: (_) => _clearFieldError('email'),
               ),
               const SizedBox(height: 10),
-              AnymeXTextField(
+              _buildField(
+                context,
                 controller: _passwordController,
-                obscureText: true,
-                showObscureToggle: true,
-                hintText: context.l10n.passwordLabel,
-                prefixIcon: Icons.lock_rounded,
+                obscureText: _obscurePassword,
+                label: context.l10n.passwordLabel,
+                icon: Icons.lock_rounded,
                 errorText: _fieldErrors['password'],
                 autofillHints: _isSignUp
                     ? const [AutofillHints.newPassword]
                     : const [AutofillHints.password],
-                onChanged: (_) => _clearFieldError('password'),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_rounded
+                        : Icons.visibility_off_rounded,
+                    size: 20,
+                    color: context.colors.onSurfaceVariant,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
               ),
               if (_isSignUp) ...[
                 const SizedBox(height: 10),
-                AnymeXTextField(
+                _buildField(
+                  context,
                   controller: _confirmController,
-                  obscureText: true,
-                  showObscureToggle: true,
-                  hintText: context.l10n.confirmPasswordLabel,
-                  prefixIcon: Icons.lock_outline_rounded,
+                  obscureText: _obscureConfirm,
+                  label: context.l10n.confirmPasswordLabel,
+                  icon: Icons.lock_outline_rounded,
                   errorText: _fieldErrors['confirm'],
                   autofillHints: const [AutofillHints.newPassword],
-                  onChanged: (_) => _clearFieldError('confirm'),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscureConfirm
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
+                      size: 20,
+                      color: context.colors.onSurfaceVariant,
+                    ),
+                    onPressed: () =>
+                        setState(() => _obscureConfirm = !_obscureConfirm),
+                  ),
                 ),
               ] else ...[
                 Align(
