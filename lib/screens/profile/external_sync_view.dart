@@ -46,7 +46,6 @@ class _ExternalSyncViewState extends State<ExternalSyncView> {
     _urlController.text = controller.webdavUrl.value;
     _usernameController.text = controller.webdavUsername.value;
     _passwordController.text = controller.webdavPassword.value;
-    _tokenController.text = '';
   }
 
   @override
@@ -127,11 +126,6 @@ class _ExternalSyncViewState extends State<ExternalSyncView> {
   Future<void> _syncNow() async {
     if (_busy) return;
     await SyncCoordinator.syncNow();
-    if (!mounted) return;
-    if (controller.syncStatus.value == CloudSyncStatus.error &&
-        controller.statusMessage.value.isNotEmpty) {
-      errorSnackBar(controller.statusMessage.value);
-    }
   }
 
   Future<void> _disconnect() async {
@@ -151,6 +145,7 @@ class _ExternalSyncViewState extends State<ExternalSyncView> {
     final colors = context.colors;
     return Obx(() {
       final isActive = SyncCoordinator.isExternalActive;
+      final provider = _providerName(context);
       return AnymeXContainer(
         padding: const EdgeInsets.all(20),
         radius: 24,
@@ -171,18 +166,14 @@ class _ExternalSyncViewState extends State<ExternalSyncView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AnymeXText(
-                    context.l10n.accountSyncExternalStatus(
-                      _providerName(context),
-                    ),
+                    context.l10n.accountSyncExternalStatus(provider),
                     size: 17,
                     variant: TextVariant.bold,
                   ),
                   const SizedBox(height: 6),
                   AnymeXContainer(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     borderRadius: BorderRadius.circular(999),
                     color: colors.primary.opaque(0.14, iReallyMeanIt: true),
                     child: AnymeXText(
@@ -230,15 +221,13 @@ class _ExternalSyncViewState extends State<ExternalSyncView> {
                   label: context.l10n.accountSyncExternalWebdav,
                   isSelected: isWebDav,
                   onTap: () => setState(
-                    () => controller.selectedProvider.value = 'webdav',
-                  ),
+                      () => controller.selectedProvider.value = 'webdav'),
                 ),
                 PillItem(
                   label: context.l10n.accountSyncExternalGist,
                   isSelected: !isWebDav,
                   onTap: () => setState(
-                    () => controller.selectedProvider.value = 'gist',
-                  ),
+                      () => controller.selectedProvider.value = 'gist'),
                 ),
               ],
             ),
@@ -310,9 +299,8 @@ class _ExternalSyncViewState extends State<ExternalSyncView> {
                 AnymeXTile(
                   icon: Icons.sync_rounded,
                   title: context.l10n.accountSyncExternalSyncNow,
-                  subtitle: context.l10n.accountSyncExternalLastSync(
-                    _lastSync(context),
-                  ),
+                  subtitle: context.l10n
+                      .accountSyncExternalLastSync(_lastSync(context)),
                   onTap: _busy ? null : _syncNow,
                 ),
                 AnymeXTile(
@@ -324,6 +312,62 @@ class _ExternalSyncViewState extends State<ExternalSyncView> {
                   icon: Icons.cloud_off_rounded,
                   title: context.l10n.accountSyncExternalDisconnect,
                   onTap: _busy ? null : _disconnect,
+                ),
+              ],
+            )),
+        const SizedBox(height: 16),
+        Obx(() => AnymeXSectionBuilder(
+              title: context.l10n.autoSyncOnLaunch,
+              margin: EdgeInsets.zero,
+              children: [
+                AnymeXTile.toggle(
+                  icon: Icons.bolt_rounded,
+                  title: context.l10n.autoSyncOnLaunch,
+                  subtitle: context.l10n.autoSyncOnLaunchDesc,
+                  value: controller.autoSyncOnLaunch.value,
+                  onChanged: (v) => controller.autoSyncOnLaunch.value = v,
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.exit_to_app_rounded,
+                  title: context.l10n.autoSyncOnExit,
+                  subtitle: context.l10n.autoSyncOnExitDesc,
+                  value: controller.autoSyncOnExit.value,
+                  onChanged: (v) => controller.autoSyncOnExit.value = v,
+                ),
+              ],
+            )),
+        const SizedBox(height: 16),
+        Obx(() => AnymeXSectionBuilder(
+              title: context.l10n.syncedData,
+              margin: EdgeInsets.zero,
+              children: [
+                AnymeXTile.toggle(
+                  icon: Icons.video_library_rounded,
+                  title: context.l10n.library,
+                  subtitle: context.l10n.librarySyncDesc,
+                  value: controller.syncLibrary.value,
+                  onChanged: (v) => controller.syncLibrary.value = v,
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.history_rounded,
+                  title: context.l10n.watchAndReadingHistory,
+                  subtitle: context.l10n.watchAndReadingHistoryDesc,
+                  value: controller.syncHistory.value,
+                  onChanged: (v) => controller.syncHistory.value = v,
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.tune_rounded,
+                  title: context.l10n.appSettingsAndPreferences,
+                  subtitle: context.l10n.appSettingsAndPreferencesDesc,
+                  value: controller.syncSettings.value,
+                  onChanged: (v) => controller.syncSettings.value = v,
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.query_stats_rounded,
+                  title: context.l10n.watchAndReadStatistics,
+                  subtitle: context.l10n.watchAndReadStatisticsDesc,
+                  value: controller.syncStats.value,
+                  onChanged: (v) => controller.syncStats.value = v,
                 ),
               ],
             )),

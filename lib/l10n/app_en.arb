@@ -9667,5 +9667,14 @@
   "@syncExternalSyncedAt": {
     "placeholders": { "time": { "type": "String" } }
   },
-  "syncExternalSyncCompleted": "External sync completed"
+  "syncExternalSyncCompleted": "External sync completed",
+  "autoSyncOnLaunch": "Sync on App Launch",
+  "autoSyncOnLaunchDesc": "Automatically pulls updates when opening AnymeX",
+  "autoSyncOnExit": "Sync on Exit",
+  "autoSyncOnExitDesc": "Pushes latest progress before closing or minimizing",
+  "library": "Library",
+  "librarySyncDesc": "Anime, manga, novels, and custom lists",
+  "watchAndReadingHistoryDesc": "Timestamps, completed episodes, and chapters",
+  "appSettingsAndPreferencesDesc": "Player, theme, subtitles, and layout options",
+  "watchAndReadStatisticsDesc": "Daily minutes watched and chapter stats"
 }
