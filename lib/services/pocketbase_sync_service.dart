@@ -1,3 +1,4 @@
+import 'package:device_info_plus/device_info_plus.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -266,10 +267,48 @@ class PocketBaseSyncService {
     return 'Device';
   }
 
-  static String get _deviceName {
+  static String? _cachedDeviceName;
+
+  static Future<String> _resolveDeviceName() async {
+    try {
+      final plugin = DeviceInfoPlugin();
+      if (Platform.isAndroid) {
+        final info = await plugin.androidInfo;
+        final brand = info.brand.trim();
+        final model = info.model.trim();
+        final name = [brand, model].where((e) => e.isNotEmpty).join(' ').trim();
+        if (name.isNotEmpty) return name;
+      } else if (Platform.isIOS) {
+        final info = await plugin.iosInfo;
+        final iosName = (info.name).trim();
+        final name = iosName.isNotEmpty ? iosName : info.model.trim();
+        if (name.isNotEmpty) return name;
+      } else if (Platform.isWindows) {
+        final info = await plugin.windowsInfo;
+        final name = info.computerName.trim();
+        if (name.isNotEmpty) return name;
+      } else if (Platform.isMacOS) {
+        final info = await plugin.macOsInfo;
+        final name = info.computerName.trim().isNotEmpty
+            ? info.computerName.trim()
+            : info.model.trim();
+        if (name.isNotEmpty) return name;
+      } else if (Platform.isLinux) {
+        final info = await plugin.linuxInfo;
+        final name = info.prettyName.trim().isNotEmpty
+            ? info.prettyName.trim()
+            : info.name.trim();
+        if (name.isNotEmpty && name.toLowerCase() != 'linux') return name;
+      }
+    } catch (_) {}
     final host = Platform.localHostname.trim();
-    if (host.isNotEmpty) return host;
+    if (host.isNotEmpty && host.toLowerCase() != 'localhost') return host;
     return '$_platformLabel Device';
+  }
+
+  static Future<String> _deviceName() async {
+    _cachedDeviceName ??= await _resolveDeviceName();
+    return _cachedDeviceName!;
   }
 
   static Future<File> _file(String name) async {
@@ -746,7 +785,7 @@ class PocketBaseSyncService {
     final body = {
       'user': uid,
       'device_id': currentDeviceId,
-      'device_name': _deviceName,
+      'device_name': await _deviceName(),
       'platform': _platformLabel,
       'last_active': DateTime.now().toUtc().toIso8601String(),
       'revoked': false,
@@ -813,7 +852,7 @@ class PocketBaseSyncService {
         'code': code,
         'status': 'pending',
         'device_id': currentDeviceId,
-        'device_name': _deviceName,
+        'device_name': await _deviceName(),
         'platform': _platformLabel,
         'expires_at': expires,
       });
