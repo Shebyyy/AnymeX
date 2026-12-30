@@ -171,6 +171,8 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                   const SizedBox(height: 24),
                   AnymeXContainerButton(
                     onTap: _pickOnboardingAvatar,
+                    width: 96,
+                    height: 96,
                     radius: 48,
                     child: Stack(
                       children: [

@@ -1,13 +1,15 @@
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class AnymeXTextField extends StatelessWidget {
+class AnymeXTextField extends StatefulWidget {
   final TextEditingController? controller;
   final String? hintText;
   final IconData? prefixIcon;
   final Widget? suffixIcon;
   final bool obscureText;
+  final bool showObscureToggle;
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
   final ValueChanged<String>? onChanged;
@@ -28,6 +30,7 @@ class AnymeXTextField extends StatelessWidget {
     this.prefixIcon,
     this.suffixIcon,
     this.obscureText = false,
+    this.showObscureToggle = false,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
     this.onChanged,
@@ -43,38 +46,82 @@ class AnymeXTextField extends StatelessWidget {
   });
 
   @override
+  State<AnymeXTextField> createState() => _AnymeXTextFieldState();
+}
+
+class _AnymeXTextFieldState extends State<AnymeXTextField> {
+  late bool _obscureText;
+
+  @override
+  void initState() {
+    super.initState();
+    _obscureText = widget.obscureText;
+  }
+
+  @override
+  void didUpdateWidget(AnymeXTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.obscureText != widget.obscureText) {
+      _obscureText = widget.obscureText;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final radius = BorderRadius.circular(18);
+    final suffix = widget.showObscureToggle
+        ? AnymeXContainerButton(
+            onTap: () => setState(() => _obscureText = !_obscureText),
+            width: 36,
+            height: 36,
+            padding: EdgeInsets.zero,
+            radius: 10,
+            child: Icon(
+              _obscureText
+                  ? Icons.visibility_rounded
+                  : Icons.visibility_off_rounded,
+              size: 19,
+              color: colors.onSurfaceVariant,
+            ),
+          )
+        : widget.suffixIcon;
+
     return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      textCapitalization: textCapitalization,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      autofocus: autofocus,
-      maxLines: maxLines,
-      enabled: enabled,
-      inputFormatters: inputFormatters,
-      maxLength: maxLength,
-      autofillHints: autofillHints,
+      controller: widget.controller,
+      focusNode: widget.focusNode,
+      obscureText: widget.showObscureToggle ? _obscureText : widget.obscureText,
+      keyboardType: widget.keyboardType,
+      textCapitalization: widget.textCapitalization,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      autofocus: widget.autofocus,
+      maxLines: widget.maxLines,
+      enabled: widget.enabled,
+      inputFormatters: widget.inputFormatters,
+      maxLength: widget.maxLength,
+      autofillHints: widget.autofillHints,
       style: TextStyle(color: colors.onSurface, fontSize: 14),
       decoration: InputDecoration(
-        hintText: hintText,
-        errorText: errorText,
-        counterText: maxLength != null ? '' : null,
+        hintText: widget.hintText,
+        errorText: widget.errorText,
+        counterText: widget.maxLength != null ? '' : null,
         hintStyle: TextStyle(
           color: colors.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true),
           fontSize: 14,
         ),
         filled: true,
         fillColor: colors.surfaceContainerHigh,
-        prefixIcon: prefixIcon == null
+        prefixIcon: widget.prefixIcon == null
             ? null
-            : Icon(prefixIcon, size: 19, color: colors.onSurfaceVariant),
-        suffixIcon: suffixIcon,
+            : Icon(widget.prefixIcon, size: 19, color: colors.onSurfaceVariant),
+        suffixIcon: suffix == null
+            ? null
+            : SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(child: suffix),
+              ),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
@@ -92,7 +139,7 @@ class AnymeXTextField extends StatelessWidget {
         focusedBorder: OutlineInputBorder(
           borderRadius: radius,
           borderSide: BorderSide(
-            color: errorText != null ? colors.error : colors.primary,
+            color: widget.errorText != null ? colors.error : colors.primary,
             width: 1.2,
           ),
         ),

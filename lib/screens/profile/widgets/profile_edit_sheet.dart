@@ -287,6 +287,8 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
               children: [
                 AnymeXContainerButton(
                   onTap: _pickAvatar,
+                  width: 84,
+                  height: 84,
                   radius: 42,
                   child: Stack(
                     children: [

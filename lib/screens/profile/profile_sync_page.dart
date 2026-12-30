@@ -43,7 +43,6 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
   final Map<String, String> _fieldErrors = {};
   bool _isSignUp = false;
   bool _busy = false;
-  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -764,7 +763,8 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
               const SizedBox(height: 10),
               AnymeXTextField(
                 controller: _passwordController,
-                obscureText: _obscurePassword,
+                obscureText: true,
+                showObscureToggle: true,
                 hintText: context.l10n.passwordLabel,
                 prefixIcon: Icons.lock_rounded,
                 errorText: _fieldErrors['password'],
@@ -772,25 +772,13 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
                     ? const [AutofillHints.newPassword]
                     : const [AutofillHints.password],
                 onChanged: (_) => _clearFieldError('password'),
-                suffixIcon: AnymeXContainerButton(
-                  onTap: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                  padding: const EdgeInsets.all(8),
-                  radius: 10,
-                  child: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_rounded
-                        : Icons.visibility_off_rounded,
-                    size: 19,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
               ),
               if (_isSignUp) ...[
                 const SizedBox(height: 10),
                 AnymeXTextField(
                   controller: _confirmController,
-                  obscureText: _obscurePassword,
+                  obscureText: true,
+                  showObscureToggle: true,
                   hintText: context.l10n.confirmPasswordLabel,
                   prefixIcon: Icons.lock_outline_rounded,
                   errorText: _fieldErrors['confirm'],
