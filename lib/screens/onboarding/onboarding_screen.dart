@@ -9,7 +9,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/l10n/locale_controller.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_backup.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_cloud_sync.dart';
+import 'package:anymex/screens/profile/profile_sync_page.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_common.dart';
 import 'package:anymex/services/translation_service.dart';
 import 'package:anymex/utils/function.dart';
@@ -794,8 +794,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             title: context.l10n.onboardingRestoreBackup,
             subtitle: context.l10n.onboardingRestoreBackupSubtitle,
             borderRadius: BorderRadius.circular(22),
-            backgroundColor:
-                colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+            backgroundColor: colors.surfaceContainerHighest
+                .opaque(0.25, iReallyMeanIt: true),
             onTap: () => navigate(() => const BackupRestorePage()),
           ),
         ],
@@ -904,7 +904,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       AnymeXGridItem(value: 'ENGLISH', label: 'English'),
                       AnymeXGridItem(value: 'NATIVE', label: 'Native'),
                     ],
-                    onSelected: (val) => _settings.setTitleLanguageOverride(val),
+                    onSelected: (val) =>
+                        _settings.setTitleLanguageOverride(val),
                   ),
                 ),
               ],
@@ -917,8 +918,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             subtitle: null,
             value: _hideAdultContent,
             borderRadius: BorderRadius.circular(22),
-            backgroundColor:
-                colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+            backgroundColor: colors.surfaceContainerHighest
+                .opaque(0.25, iReallyMeanIt: true),
             onChanged: (val) => setState(() => _hideAdultContent = val),
           ),
         ],
@@ -929,8 +930,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget _buildCustomizeStep() {
     final colors = context.colors;
     final hasDiscordRpc = Get.isRegistered<DiscordRPCController>();
-    final isDesktop =
-        Platform.isWindows || Platform.isLinux || Platform.isMacOS || kDebugMode;
+    final isDesktop = Platform.isWindows ||
+        Platform.isLinux ||
+        Platform.isMacOS ||
+        kDebugMode;
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -997,8 +1000,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 title: context.l10n.autoSwitchToComplete,
                 subtitle: context.l10n.automaticallyMarkCompletedWhenFinished,
                 value: _autoSwitchToComplete,
-                onChanged: (val) =>
-                    setState(() => _autoSwitchToComplete = val),
+                onChanged: (val) => setState(() => _autoSwitchToComplete = val),
               ),
               AnymeXTile.toggle(
                 icon: Icons.star_rate_rounded,
@@ -1033,10 +1035,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 }),
               AnymeXTile(
                 icon: Icons.cloud_sync_outlined,
-                title: 'Cloud Sync',
-                subtitle:
-                    'Keep your library and settings in sync across devices',
-                onTap: () => navigate(() => const SettingsCloudSync()),
+                title: context.l10n.accountSyncTitle,
+                subtitle: context.l10n.accountSyncOurCloudSubtitle,
+                onTap: () => navigate(() => const ProfileSyncPage()),
               ),
             ],
           ),
@@ -1225,8 +1226,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           )
         else
           Material(
-            color: colors.surfaceContainerHighest
-                .opaque(0.4, iReallyMeanIt: true),
+            color:
+                colors.surfaceContainerHighest.opaque(0.4, iReallyMeanIt: true),
             shape: const StadiumBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -1271,8 +1272,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           child: InkWell(
             onTap: _goNext,
             child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1284,9 +1284,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   ),
                   const SizedBox(width: 6),
                   Icon(
-                    isLast
-                        ? Icons.check_rounded
-                        : Icons.arrow_forward_rounded,
+                    isLast ? Icons.check_rounded : Icons.arrow_forward_rounded,
                     size: 18,
                     color: colors.onPrimary,
                   ),
