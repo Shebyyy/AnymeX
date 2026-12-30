@@ -15,6 +15,7 @@ import 'package:anymex/main.dart' show isar;
 import 'package:anymex/models/profile/user_profile.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/services/sync_error.dart';
+import 'package:anymex/services/sync_setting_policy.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:isar_community/isar.dart';
@@ -102,57 +103,14 @@ class SyncedDevice {
 class SyncConflictResolver {
   SyncConflictResolver._();
 
-  static const List<String> _secretFragments = [
-    'authtoken',
-    'refreshtoken',
-    'sessionid',
-    'password',
-    'secret',
-    'apikey',
-    'access_token',
-    'refresh_token',
-    'discordtoken',
-    'gistgithubtoken',
-    'webdavpassword',
-  ];
+  static bool isSecretSettingKey(String key) =>
+      SyncSettingPolicy.isSecretSettingKey(key);
 
-  static const Set<String> _deviceLocalKeys = {
-    'watchOfflinePath',
-    'watchOfflinePathHistory',
-    'watchOfflineDownloadPath',
-    'watchOfflineDownloadPathHistory',
-    'downloadPath',
-    'customAnimeFolders',
-    'customMangaFolders',
-    'customNovelFolders',
-    'cachedScanSnapshot',
-    'runtimeHostInstalledVersion',
-    'runtimeHostInstalledReleaseTitle',
-    'writeLogToFile',
-    'customLogDirectory',
-    'imageCacheThresholdGb',
-    'hasSeenDownloadGuide',
-    'lastSyncTime',
-    'lastSyncSuccess',
-    'lastSyncError',
-    'lastPayloadHash',
-    'lastRemoteVersion',
-  };
+  static bool isDeviceLocalSettingKey(String key) =>
+      SyncSettingPolicy.isDeviceLocalSettingKey(key);
 
-  static bool isSecretSettingKey(String key) {
-    final lower = key.toLowerCase();
-    return _secretFragments.any(lower.contains);
-  }
-
-  static bool isDeviceLocalSettingKey(String key) {
-    return _deviceLocalKeys.contains(key);
-  }
-
-  static bool shouldSyncSettingKey(String key, {required bool allowSecrets}) {
-    if (isDeviceLocalSettingKey(key)) return false;
-    if (isSecretSettingKey(key) && !allowSecrets) return false;
-    return true;
-  }
+  static bool shouldSyncSettingKey(String key, {required bool allowSecrets}) =>
+      SyncSettingPolicy.shouldSyncSettingKey(key, allowSecrets: allowSecrets);
 
   static bool shouldApplyRemote({
     required String? localUpdatedAt,

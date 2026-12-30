@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:anymex/controllers/sync/sync_coordinator.dart';
 import 'package:anymex/database/database.dart';
 import 'package:anymex/models/profile/user_profile.dart';
 import 'package:anymex/services/pocketbase_sync_service.dart';
@@ -221,7 +222,9 @@ class ProfileService {
     profiles.add(profile);
     profiles.sort((a, b) => a.id.compareTo(b.id));
     await _persist();
-    await PocketBaseSyncService.enqueueProfileUpsert(profile);
+    if (SyncCoordinator.isOurCloudActive) {
+      await PocketBaseSyncService.enqueueProfileUpsert(profile);
+    }
     return profile;
   }
 
@@ -266,7 +269,9 @@ class ProfileService {
     profiles[idx] = updated;
     profiles.refresh();
     await _persist();
-    await PocketBaseSyncService.enqueueProfileUpsert(updated);
+    if (SyncCoordinator.isOurCloudActive) {
+      await PocketBaseSyncService.enqueueProfileUpsert(updated);
+    }
   }
 
   static Future<void> updateSyncPreferences({
@@ -332,7 +337,7 @@ class ProfileService {
     }
     await _persist();
     await deleteLocalAvatarFile(oldLocalAvatar);
-    if (!fromSync) {
+    if (!fromSync && SyncCoordinator.isOurCloudActive) {
       await PocketBaseSyncService.enqueueProfileDelete(id);
     }
 

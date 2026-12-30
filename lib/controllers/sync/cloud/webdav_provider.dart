@@ -13,16 +13,19 @@ Map<String, dynamic> _decodeGzipJson(List<int> bytes) =>
 
 class WebDavProvider implements CloudSyncProvider {
   static const String syncFileName = 'anymex_cloud_sync.json.gz';
+  static const String manifestFileName = 'anymex_profiles.json';
   final String serverUrl;
   final String username;
   final String password;
   final String subDirectory;
+  final String remoteFileName;
 
   WebDavProvider({
     required this.serverUrl,
     required this.username,
     required this.password,
     this.subDirectory = 'AnymeX',
+    this.remoteFileName = syncFileName,
   });
 
   @override
@@ -108,7 +111,6 @@ class WebDavProvider implements CloudSyncProvider {
     }
   }
 
-  @override
   Future<void> uploadFile(String remoteFileName, List<int> bytes) async {
     await _ensureDirectory(subDirectory);
 
@@ -136,7 +138,6 @@ class WebDavProvider implements CloudSyncProvider {
     }
   }
 
-  @override
   Future<List<int>?> downloadFile(String remoteFileName) async {
     final targetPath = '$subDirectory/$remoteFileName';
     final uri = _buildUri(targetPath);
@@ -158,7 +159,6 @@ class WebDavProvider implements CloudSyncProvider {
     return response.bodyBytes;
   }
 
-  @override
   Future<CloudFileMetadata?> getFileMetadata(String remoteFileName) async {
     try {
       final targetPath = '$subDirectory/$remoteFileName';
@@ -183,26 +183,46 @@ class WebDavProvider implements CloudSyncProvider {
   @override
   Future<void> uploadData(Map<String, dynamic> data) async {
     final compressed = await compute(_encodeGzipJson, data);
-    await uploadFile(syncFileName, compressed);
+    await uploadFile(remoteFileName, compressed);
   }
 
   @override
   Future<Map<String, dynamic>?> downloadData() async {
-    final bytes = await downloadFile(syncFileName);
+    final bytes = await downloadFile(remoteFileName);
     if (bytes == null || bytes.isEmpty) return null;
     return compute(_decodeGzipJson, bytes);
   }
 
   @override
   Future<CloudFileMetadata?> getMetadata() async {
-    return getFileMetadata(syncFileName);
+    return getFileMetadata(remoteFileName);
   }
 
   @override
-  Future<bool> deleteFile([String? remoteFileName]) async {
-    final fileName = remoteFileName ?? syncFileName;
+  Future<void> uploadManifest(Map<String, dynamic> manifest) async {
+    await uploadFile(
+      manifestFileName,
+      utf8.encode(jsonEncode(manifest)),
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>?> downloadManifest() async {
+    final bytes = await downloadFile(manifestFileName);
+    if (bytes == null || bytes.isEmpty) return null;
     try {
-      final targetPath = '$subDirectory/$fileName';
+      final decoded = jsonDecode(utf8.decode(bytes));
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> deleteFile([String? fileName]) async {
+    final target = fileName ?? remoteFileName;
+    try {
+      final targetPath = '$subDirectory/$target';
       final uri = _buildUri(targetPath);
 
       final response = await http
@@ -230,10 +250,9 @@ class WebDavProvider implements CloudSyncProvider {
       size = int.tryParse(lengthMatch.group(1) ?? '') ?? 0;
     }
 
-    final dateMatch = RegExp(
-            r'<[^:]*:?getlastmodified[^>]*>([^<]+)</',
-            caseSensitive: false)
-        .firstMatch(xml);
+    final dateMatch =
+        RegExp(r'<[^:]*:?getlastmodified[^>]*>([^<]+)</', caseSensitive: false)
+            .firstMatch(xml);
     if (dateMatch != null) {
       final rawDate = dateMatch.group(1)?.trim();
       if (rawDate != null) {

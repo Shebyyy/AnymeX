@@ -15,6 +15,8 @@ enum SyncHandoffDirection { keepLocal, useRemote, cancel }
 class SyncCoordinator {
   SyncCoordinator._();
 
+  static const String manifestFileName = 'anymex_profiles.json';
+
   static final Rx<SyncBackend> backendRx = SyncBackend.none.obs;
   static final RxString externalProviderRx = ''.obs;
   static final RxBool busyRx = false.obs;
@@ -100,8 +102,18 @@ class SyncCoordinator {
     }
   }
 
+  static String remoteFileNameForProfile(int profileId) {
+    if (profileId <= 1) return CloudSyncController.syncFileName;
+    return 'anymex_cloud_sync_profile_$profileId.json.gz';
+  }
+
   static Future<void> onProfileSwitched(int profileId) async {
+    if (isExternalActive && Get.isRegistered<CloudSyncController>()) {
+      Get.find<CloudSyncController>().rebindForActiveProfile();
+      return;
+    }
     if (isOurCloudActive) {
+      await PocketBaseSyncService.enqueueAllLocalDataForProfile(profileId);
       await PocketBaseSyncService.syncNow();
     }
   }

@@ -37,4 +37,6 @@ abstract class CloudSyncProvider {
   Future<Map<String, dynamic>?> downloadData();
   Future<CloudFileMetadata?> getMetadata();
   Future<bool> deleteFile();
+  Future<void> uploadManifest(Map<String, dynamic> manifest);
+  Future<Map<String, dynamic>?> downloadManifest();
 }

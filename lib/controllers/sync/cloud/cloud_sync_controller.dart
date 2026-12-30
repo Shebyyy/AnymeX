@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
+import 'package:anymex/controllers/sync/cloud/external_profile_manifest.dart';
 import 'package:anymex/controllers/sync/sync_coordinator.dart';
+import 'package:anymex/services/profile_service.dart';
+import 'package:anymex/services/sync_setting_policy.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -144,6 +147,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     CloudSyncKeys.lastSyncError.name,
     CloudSyncKeys.lastPayloadHash.name,
     CloudSyncKeys.lastRemoteVersion.name,
+    SyncKeys.activeBackend.name,
+    ...SyncSettingPolicy.deviceLocalKeys,
   };
 
   final selectedProvider = 'webdav'.obs;
@@ -169,6 +174,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   final syncStats = false.obs;
 
   CloudSyncProvider? _activeProvider;
+  int? _providerProfileId;
   Timer? _autoSyncDebounceTimer;
   Timer? _launchSyncTimer;
   DateTime? _lastAutoSyncAt;
@@ -327,14 +333,58 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   }
 
   void _rebuildProvider() {
+    final profileId = ProfileService.activeProfileId;
     if (selectedProvider.value == 'gist') {
-      _activeProvider = GistCloudSyncProvider();
+      _activeProvider = GistCloudSyncProvider(profileId: profileId);
     } else if (selectedProvider.value == 'webdav') {
       _activeProvider = WebDavProvider(
         serverUrl: webdavUrl.value,
         username: webdavUsername.value,
         password: webdavPassword.value,
+        remoteFileName: SyncCoordinator.remoteFileNameForProfile(profileId),
       );
+    } else {
+      _activeProvider = null;
+    }
+    _providerProfileId = _activeProvider == null ? null : profileId;
+  }
+
+  void _ensureProviderForActiveProfile() {
+    if (_activeProvider == null ||
+        _providerProfileId != ProfileService.activeProfileId) {
+      _rebuildProvider();
+    }
+  }
+
+  Future<void> _syncManifestIfNeeded() async {
+    try {
+      _ensureProviderForActiveProfile();
+      final provider = _activeProvider;
+      if (provider == null) return;
+      final local = ExternalProfileManifest.fromLocal();
+      final remote = await provider.downloadManifest();
+      if (remote == null ||
+          ExternalProfileManifest.fromJson(remote).toJson().toString() !=
+              local.toJson().toString()) {
+        await provider.uploadManifest(local.toJson());
+      }
+    } catch (e) {
+      Logger.w('CloudSync: profile manifest sync failed: $e');
+    }
+  }
+
+  void rebindForActiveProfile() {
+    CloudSyncKeys.lastPayloadHash.set('');
+    CloudSyncKeys.lastRemoteVersion.set('');
+    _lastAutoSyncAt = null;
+    _activeProvider = null;
+    _providerProfileId = null;
+    _loadPreferences();
+    if (SyncCoordinator.isExternalActive) {
+      isConnected.value = _activeProvider != null;
+      unawaited(syncNow(userInitiated: false));
+    } else {
+      deactivate();
     }
   }
 
@@ -346,7 +396,9 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       SyncKeys.gistGithubToken.set(token.trim());
     }
 
-    final tempProvider = GistCloudSyncProvider();
+    final tempProvider = GistCloudSyncProvider(
+      profileId: ProfileService.activeProfileId,
+    );
     final success = await tempProvider.testConnection();
     isBusy.value = false;
 
@@ -359,6 +411,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       selectedProvider.value = 'gist';
       CloudSyncKeys.provider.set('gist');
       _activeProvider = tempProvider;
+      _providerProfileId = ProfileService.activeProfileId;
       isConnected.value = true;
       await SyncCoordinator.activateExternal();
       statusMessage.value = 'Connected to GitHub Gist';
@@ -383,6 +436,9 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       serverUrl: url,
       username: username,
       password: password,
+      remoteFileName: SyncCoordinator.remoteFileNameForProfile(
+        ProfileService.activeProfileId,
+      ),
     );
 
     final success = await tempProvider.testConnection();
@@ -394,6 +450,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       webdavPassword.value = password;
       selectedProvider.value = 'webdav';
       _activeProvider = tempProvider;
+      _providerProfileId = ProfileService.activeProfileId;
       isConnected.value = true;
 
       CloudSyncKeys.webdavUrl.set(url);
@@ -423,6 +480,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   }
 
   void deactivate() {
+    _providerProfileId = null;
     _launchSyncTimer?.cancel();
     _launchSyncTimer = null;
     _autoSyncDebounceTimer?.cancel();
@@ -484,8 +542,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
 
   Future<void> syncNow({bool userInitiated = true}) async {
     if (!SyncCoordinator.isExternalActive) return;
+    _ensureProviderForActiveProfile();
     if (!isConnected.value || _activeProvider == null) {
-      _rebuildProvider();
       if (_activeProvider == null) {
         if (userInitiated) errorSnackBar('Configure cloud sync first');
         return;
@@ -498,6 +556,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     _autoSyncDebounceTimer = null;
 
     try {
+      await _syncManifestIfNeeded();
       isBusy.value = true;
       syncStatus.value = CloudSyncStatus.syncing;
       statusMessage.value = 'Syncing with cloud...';
@@ -516,9 +575,10 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         Logger.w('CloudSync: metadata probe failed: $e');
       }
       final remoteVersion = meta?.version;
+      final versionKey = '$sectionsSig|${ProfileService.activeProfileId}|';
       final remoteUnchanged = remoteVersion != null &&
           lastPayloadHash.isNotEmpty &&
-          lastRemoteVersion == '$sectionsSig|$remoteVersion';
+          lastRemoteVersion == '$versionKey$remoteVersion';
 
       // 2. Local state and its canonical, section-scoped hash (isolate)
       final localData = await _buildLocalPayload();
@@ -581,7 +641,9 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       }
 
       CloudSyncKeys.lastRemoteVersion.set(
-          versionToStore == null ? '' : '$sectionsSig|$versionToStore');
+          versionToStore == null
+              ? ''
+              : '$sectionsSig|${ProfileService.activeProfileId}|$versionToStore');
 
       final now = DateTime.now();
       _lastAutoSyncAt = now;
@@ -645,14 +707,9 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     // Safely gather settings (excluding any auth tokens or sessions)
     final settingsList = syncSettings.value
         ? allKv
-            .where((e) {
-              final lower = e.key.toLowerCase();
-              return !e.key.startsWith('AuthKeys_') &&
-                  !_excludedSyncSettingKeys.contains(e.key) &&
-                  !lower.contains('token') &&
-                  !lower.contains('auth') &&
-                  !lower.contains('session');
-            })
+            .where((e) =>
+                !_excludedSyncSettingKeys.contains(e.key) &&
+                SyncSettingPolicy.shouldSyncExternalSettingKey(e.key))
             .map((e) => {'key': e.key, 'value': e.value})
             .toList()
         : <Map<String, dynamic>>[];
@@ -805,12 +862,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
             final key = item['key'] as String?;
             final val = item['value'] as String?;
             if (key != null && val != null) {
-              final lower = key.toLowerCase();
-              if (!key.startsWith('AuthKeys_') &&
-                  !_excludedSyncSettingKeys.contains(key) &&
-                  !lower.contains('token') &&
-                  !lower.contains('auth') &&
-                  !lower.contains('session')) {
+              if (!_excludedSyncSettingKeys.contains(key) &&
+                  SyncSettingPolicy.shouldSyncExternalSettingKey(key)) {
                 final kv = KeyValue()
                   ..key = key
                   ..value = val;
