@@ -7,15 +7,18 @@ import 'package:anymex/screens/profile/profile_settings_page.dart';
 import 'package:anymex/screens/profile/qr_login_devices_page.dart';
 import 'package:anymex/services/pocketbase_sync_service.dart';
 import 'package:anymex/services/profile_service.dart';
+import 'package:anymex/services/sync_error.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
@@ -37,17 +40,14 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
-  late final TextEditingController _serverController;
+  final Map<String, String> _fieldErrors = {};
   bool _isSignUp = false;
   bool _busy = false;
   bool _obscurePassword = true;
-  bool _showServerInput = false;
 
   @override
   void initState() {
     super.initState();
-    _serverController =
-        TextEditingController(text: PocketBaseSyncService.serverUrlRx.value);
     if (PocketBaseSyncService.isSignedIn) {
       PocketBaseSyncService.checkServerHealth();
       PocketBaseSyncService.loadDevices();
@@ -60,79 +60,119 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
-    _serverController.dispose();
     super.dispose();
   }
 
-  InputDecoration _fieldDecoration({
-    required String hint,
-    required IconData icon,
-    Widget? suffixIcon,
-  }) {
-    final colors = context.colors;
-    return InputDecoration(
-      hintText: hint,
-      filled: true,
-      fillColor: colors.surfaceContainerHigh,
-      prefixIcon: Icon(icon, size: 19, color: colors.onSurfaceVariant),
-      suffixIcon: suffixIcon,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide.none,
-      ),
-    );
+  void _clearFieldError(String field) {
+    if (_fieldErrors.containsKey(field)) {
+      setState(() => _fieldErrors.remove(field));
+    }
   }
 
-  Future<void> _submitAuth() async {
-    if (_busy) return;
+  void _showSyncError(SyncError error, {Map<String, String>? fields}) {
+    final message = error.message(context);
+    String? field = fields?[error.kind.name];
+    if (field != null && mounted) {
+      setState(() => _fieldErrors[field] = message);
+    }
+    errorSnackBar(message);
+  }
+
+  bool _validateAuth() {
+    _fieldErrors.clear();
     final username = _usernameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
+    final confirm = _confirmController.text;
+
+    SyncError? error;
     if (_isSignUp && username.isEmpty) {
-      snackBar(context.l10n.enterUsername);
-      return;
-    }
-    if (email.isEmpty || !email.contains('@')) {
-      snackBar(context.l10n.enterValidEmail);
-      return;
-    }
-    if (_isSignUp && password != _confirmController.text) {
-      snackBar(context.l10n.passwordsDoNotMatch);
-      return;
+      error = const SyncError(SyncErrorKind.nameRequired);
+    } else if (email.isEmpty) {
+      error = const SyncError(SyncErrorKind.emailRequired);
+    } else if (!_isValidEmail(email)) {
+      error = const SyncError(SyncErrorKind.emailInvalid);
+    } else if (password.isEmpty) {
+      error = const SyncError(SyncErrorKind.passwordRequired);
+    } else if (_isSignUp && password.length < 8) {
+      error = const SyncError(SyncErrorKind.passwordTooShort, minLength: 8);
+    } else if (_isSignUp && password != confirm) {
+      error = const SyncError(SyncErrorKind.passwordsMismatch);
     }
 
+    if (error != null) {
+      _showSyncError(error, fields: const {
+        'nameRequired': 'username',
+        'emailRequired': 'email',
+        'emailInvalid': 'email',
+        'passwordRequired': 'password',
+        'passwordTooShort': 'password',
+        'passwordsMismatch': 'confirm',
+      });
+      return false;
+    }
+    return true;
+  }
+
+  bool _isValidEmail(String value) {
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value);
+  }
+
+  Future<void> _submitAuth() async {
+    if (_busy || !_validateAuth()) return;
     setState(() => _busy = true);
     final err = _isSignUp
         ? await PocketBaseSyncService.signUp(
-            username: username,
-            email: email,
-            password: password,
+            username: _usernameController.text.trim(),
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
             passwordConfirm: _confirmController.text,
           )
         : await PocketBaseSyncService.signIn(
-            email: email,
-            password: password,
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
           );
     if (!mounted) return;
     setState(() => _busy = false);
     if (err != null) {
-      snackBar(err);
+      _showSyncError(err, fields: const {
+        'nameRequired': 'username',
+        'emailRequired': 'email',
+        'emailInvalid': 'email',
+        'emailInUse': 'email',
+        'passwordRequired': 'password',
+        'passwordTooShort': 'password',
+        'passwordsMismatch': 'confirm',
+      });
+    } else {
+      successSnackBar(
+        _isSignUp ? context.l10n.accountCreated : context.l10n.signedIn,
+      );
     }
   }
 
   Future<void> _forgotPassword() async {
     if (_busy) return;
     final email = _emailController.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      snackBar(context.l10n.enterValidEmail);
+    if (email.isEmpty) {
+      _showSyncError(const SyncError(SyncErrorKind.emailRequired),
+          fields: const {'emailRequired': 'email'});
+      return;
+    }
+    if (!_isValidEmail(email)) {
+      _showSyncError(const SyncError(SyncErrorKind.emailInvalid),
+          fields: const {'emailInvalid': 'email'});
       return;
     }
     setState(() => _busy = true);
     final err = await PocketBaseSyncService.requestPasswordReset(email);
     if (!mounted) return;
     setState(() => _busy = false);
-    snackBar(err ?? context.l10n.resetEmailSent);
+    if (err != null) {
+      _showSyncError(err);
+    } else {
+      successSnackBar(context.l10n.resetEmailSent);
+    }
   }
 
   Future<void> _sendResetForCurrentAccount() async {
@@ -140,7 +180,11 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     if (email.isEmpty) return;
     final err = await PocketBaseSyncService.requestPasswordReset(email);
     if (!mounted) return;
-    snackBar(err ?? context.l10n.resetEmailSent);
+    if (err != null) {
+      _showSyncError(err);
+    } else {
+      successSnackBar(context.l10n.resetEmailSent);
+    }
   }
 
   Future<void> _editUsername() async {
@@ -152,23 +196,27 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
       title: context.l10n.editUsername,
       confirmText: context.l10n.actionSave,
       cancelText: context.l10n.actionCancel,
-      contentWidget: TextField(
+      contentWidget: AnymeXTextField(
         controller: ctrl,
         autofocus: true,
-        decoration: _fieldDecoration(
-          hint: context.l10n.usernameLabel,
-          icon: Icons.alternate_email_rounded,
-        ),
+        hintText: context.l10n.usernameLabel,
+        prefixIcon: Icons.alternate_email_rounded,
       ),
       onConfirm: () => saved = true,
     ).show(context);
 
     final nextName = ctrl.text.trim();
     ctrl.dispose();
-    if (!saved || nextName.isEmpty || !mounted) return;
+    if (!saved || !mounted) return;
+    if (nextName.isEmpty) {
+      errorSnackBar(context.l10n.syncNameRequired);
+      return;
+    }
     final err = await PocketBaseSyncService.updateUsername(nextName);
     if (err != null && mounted) {
-      snackBar(err);
+      _showSyncError(err);
+    } else if (mounted) {
+      successSnackBar(context.l10n.settingsSavedSuccessfully);
     }
   }
 
@@ -179,24 +227,34 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
       title: context.l10n.changeEmail,
       confirmText: context.l10n.actionSave,
       cancelText: context.l10n.actionCancel,
-      contentWidget: TextField(
+      contentWidget: AnymeXTextField(
         controller: ctrl,
         autofocus: true,
         keyboardType: TextInputType.emailAddress,
-        decoration: _fieldDecoration(
-          hint: context.l10n.changeEmailHint,
-          icon: Icons.email_rounded,
-        ),
+        hintText: context.l10n.changeEmailHint,
+        prefixIcon: Icons.email_rounded,
       ),
       onConfirm: () => saved = true,
     ).show(context);
 
     final nextEmail = ctrl.text.trim();
     ctrl.dispose();
-    if (!saved || !nextEmail.contains('@') || !mounted) return;
+    if (!saved || !mounted) return;
+    if (nextEmail.isEmpty) {
+      errorSnackBar(context.l10n.syncEmailRequired);
+      return;
+    }
+    if (!_isValidEmail(nextEmail)) {
+      errorSnackBar(context.l10n.syncEmailInvalid);
+      return;
+    }
     final err = await PocketBaseSyncService.requestEmailChange(nextEmail);
     if (!mounted) return;
-    snackBar(err ?? context.l10n.changeEmailSent);
+    if (err != null) {
+      _showSyncError(err);
+    } else {
+      successSnackBar(context.l10n.changeEmailSent);
+    }
   }
 
   Future<void> _editServerUrl() async {
@@ -206,44 +264,47 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     var saved = false;
     await AnymeXDialog(
       title: context.l10n.customServerUrl,
-      confirmText: context.l10n.actionSave,
+      confirmText: context.l10n.saveServerUrl,
       cancelText: context.l10n.actionCancel,
-      contentWidget: TextField(
+      contentWidget: AnymeXTextField(
         controller: ctrl,
         keyboardType: TextInputType.url,
-        decoration: _fieldDecoration(
-          hint: PocketBaseSyncService.defaultServerUrl,
-          icon: Icons.dns_rounded,
-        ),
+        hintText: PocketBaseSyncService.defaultServerUrl,
+        prefixIcon: Icons.dns_rounded,
       ),
       onConfirm: () => saved = true,
     ).show(context);
 
     final nextUrl = ctrl.text.trim();
     ctrl.dispose();
-    if (!saved || nextUrl.isEmpty) return;
-    await PocketBaseSyncService.setCustomServerUrl(nextUrl);
-    _serverController.text = PocketBaseSyncService.serverUrlRx.value;
-    await PocketBaseSyncService.checkServerHealth();
+    if (!saved || !mounted || nextUrl.isEmpty) return;
+    final err = await PocketBaseSyncService.setCustomServerUrl(nextUrl);
+    if (!mounted) return;
+    if (err != null) {
+      _showSyncError(err);
+    } else {
+      successSnackBar(context.l10n.settingsSavedSuccessfully);
+    }
   }
 
   Future<void> _exportBackup() async {
-    final title = context.l10n.exportLocalBackup;
+    final dialogTitle = context.l10n.exportLocalBackup;
     try {
       final raw = await PocketBaseSyncService.exportBackupJson();
       final bytes = utf8.encode(raw);
       final savedPath = await FilePicker.platform.saveFile(
-        dialogTitle: title,
+        dialogTitle: dialogTitle,
         fileName: 'anymex_backup.json',
         type: FileType.custom,
         allowedExtensions: const ['json'],
         bytes: bytes,
       );
       if (savedPath != null && mounted) {
-        snackBar(context.l10n.backupExported);
+        successSnackBar(context.l10n.backupExported);
       }
     } catch (e) {
-      if (mounted) snackBar(e.toString());
+      debugPrint('[ProfileSyncPage] export backup failed: $e');
+      if (mounted) errorSnackBar(context.l10n.syncBackupExportFailed);
     }
   }
 
@@ -260,9 +321,10 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
           ? utf8.decode(file.bytes!)
           : await File(file.path!).readAsString();
       await PocketBaseSyncService.importBackupJson(raw);
-      if (mounted) snackBar(context.l10n.backupImported);
+      if (mounted) successSnackBar(context.l10n.backupImported);
     } catch (e) {
-      if (mounted) snackBar(e.toString());
+      debugPrint('[ProfileSyncPage] import backup failed: $e');
+      if (mounted) errorSnackBar(context.l10n.syncBackupImportFailed);
     }
   }
 
@@ -279,16 +341,20 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
       cancelText: context.l10n.actionCancel,
       onConfirm: () => confirmed = true,
     ).show(context);
-    if (!confirmed) return;
+    if (!confirmed || !mounted) return;
     final err = await PocketBaseSyncService.deleteAccount();
     if (!mounted) return;
-    snackBar(err ?? context.l10n.accountDeleted);
+    if (err != null) {
+      _showSyncError(err);
+    } else {
+      successSnackBar(context.l10n.accountDeleted);
+    }
   }
 
   String _statusLabel(BuildContext context) {
     final pending = PocketBaseSyncService.pendingCountRx.value;
     return switch (PocketBaseSyncService.statusRx.value) {
-      SyncConnectionState.signedOut => context.l10n.cloudSyncSignedOut,
+      SyncConnectionState.signedOut => context.l10n.accountSyncSignedOut,
       SyncConnectionState.synced => context.l10n.cloudSyncSynced,
       SyncConnectionState.syncing => context.l10n.cloudSyncSyncing,
       SyncConnectionState.offline =>
@@ -309,10 +375,11 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     if (localPath != null &&
         localPath.isNotEmpty &&
         File(localPath).existsSync()) {
-      return Image.file(
-        File(localPath),
+      return AnymeXImage(
+        imageUrl: localPath,
         width: 40,
         height: 40,
+        radius: 0,
         fit: BoxFit.cover,
       );
     }
@@ -336,6 +403,62 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     );
   }
 
+  Widget _buildStatusCard(BuildContext context) {
+    final colors = context.colors;
+    final displayName = PocketBaseSyncService.displayName;
+    return AnymeXContainer(
+      padding: const EdgeInsets.all(20),
+      radius: 24,
+      color: colors.surfaceContainer,
+      child: Row(
+        children: [
+          AnymeXShape(
+            size: 64,
+            color: colors.primaryContainer,
+            child: Center(
+              child: AnymeXText(
+                displayName.characters.first.toUpperCase(),
+                size: 26,
+                variant: TextVariant.bold,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnymeXText(
+                  '@$displayName',
+                  size: 18,
+                  variant: TextVariant.bold,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 6),
+                AnymeXContainer(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                  color: colors.primary.opaque(0.14, iReallyMeanIt: true),
+                  child: AnymeXText(
+                    _statusLabel(context),
+                    size: 12,
+                    variant: TextVariant.semiBold,
+                    color: colors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSignedInView(BuildContext context) {
     final colors = context.colors;
     final displayName = PocketBaseSyncService.displayName;
@@ -348,57 +471,7 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AnymeXContainer(
-          padding: const EdgeInsets.all(20),
-          radius: 24,
-          color: colors.surfaceContainer,
-          child: Row(
-            children: [
-              AnymeXShape(
-                size: 64,
-                color: colors.primaryContainer,
-                child: Center(
-                  child: AnymeXText(
-                    displayName.characters.first.toUpperCase(),
-                    size: 26,
-                    variant: TextVariant.bold,
-                    color: colors.onPrimaryContainer,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AnymeXText(
-                      '@$displayName',
-                      size: 18,
-                      variant: TextVariant.bold,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    AnymeXContainer(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      borderRadius: BorderRadius.circular(999),
-                      color: colors.primary.opaque(0.14, iReallyMeanIt: true),
-                      child: AnymeXText(
-                        _statusLabel(context),
-                        size: 12,
-                        variant: TextVariant.semiBold,
-                        color: colors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        _buildStatusCard(context),
         const SizedBox(height: 16),
         AnymeXSectionBuilder(
           title: context.l10n.syncSection,
@@ -416,8 +489,14 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
               title: context.l10n.pendingChanges,
               subtitle: '$pending',
               showChevron: false,
-              trailing: TextButton(
-                onPressed: () => PocketBaseSyncService.syncNow(),
+              trailing: AnymeXContainerButton(
+                onTap: () => PocketBaseSyncService.syncNow(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                radius: 12,
+                color: colors.primary.opaque(0.12, iReallyMeanIt: true),
                 child: AnymeXText(
                   context.l10n.retryQueue,
                   size: 12,
@@ -426,25 +505,19 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
                 ),
               ),
             ),
-            AnymeXTile(
+            AnymeXTile.toggle(
               icon: Icons.autorenew_rounded,
               title: context.l10n.autoSyncLabel,
               subtitle: context.l10n.autoSyncSubtitle,
-              showChevron: false,
-              trailing: Switch(
-                value: PocketBaseSyncService.autoSyncRx.value,
-                onChanged: PocketBaseSyncService.setAutoSync,
-              ),
+              value: PocketBaseSyncService.autoSyncRx.value,
+              onChanged: PocketBaseSyncService.setAutoSync,
             ),
-            AnymeXTile(
+            AnymeXTile.toggle(
               icon: Icons.wifi_rounded,
               title: context.l10n.wifiOnlySyncLabel,
               subtitle: context.l10n.wifiOnlySyncSubtitle,
-              showChevron: false,
-              trailing: Switch(
-                value: PocketBaseSyncService.wifiOnlyRx.value,
-                onChanged: PocketBaseSyncService.setWifiOnly,
-              ),
+              value: PocketBaseSyncService.wifiOnlyRx.value,
+              onChanged: PocketBaseSyncService.setWifiOnly,
             ),
           ],
         ),
@@ -481,9 +554,8 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
                   child: _buildAvatar(profile),
                 ),
                 title: profile.name,
-                subtitle: profile.id == activeId
-                    ? context.l10n.currentLabel
-                    : null,
+                subtitle:
+                    profile.id == activeId ? context.l10n.currentLabel : null,
                 trailing: profile.hasPin
                     ? Icon(
                         Icons.lock_rounded,
@@ -532,7 +604,21 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
                   ? context.l10n.serverOnline(pingMs.toString())
                   : context.l10n.serverOffline,
               showChevron: false,
-              onTap: () => PocketBaseSyncService.checkServerHealth(),
+              trailing: AnymeXContainerButton(
+                onTap: () => PocketBaseSyncService.checkServerHealth(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                radius: 12,
+                color: colors.primary.opaque(0.12, iReallyMeanIt: true),
+                child: AnymeXText(
+                  context.l10n.actionRefresh,
+                  size: 12,
+                  color: colors.primary,
+                  variant: TextVariant.semiBold,
+                ),
+              ),
             ),
           ],
         ),
@@ -557,15 +643,12 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
               title: context.l10n.resetPassword,
               onTap: _sendResetForCurrentAccount,
             ),
-            AnymeXTile(
+            AnymeXTile.toggle(
               icon: Icons.security_rounded,
               title: context.l10n.twoFactorTitle,
               subtitle: context.l10n.twoFactorSubtitle,
-              showChevron: false,
-              trailing: Switch(
-                value: PocketBaseSyncService.twoFactorEnabledRx.value,
-                onChanged: PocketBaseSyncService.setTwoFactorEnabled,
-              ),
+              value: PocketBaseSyncService.twoFactorEnabledRx.value,
+              onChanged: PocketBaseSyncService.setTwoFactorEnabled,
             ),
             AnymeXTile(
               icon: Icons.delete_forever_rounded,
@@ -596,192 +679,200 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AnymeXPills(
-          expandEqually: true,
-          scrollable: false,
-          items: [
-            PillItem(
-              label: context.l10n.signIn,
-              isSelected: !_isSignUp,
-              onTap: () => setState(() => _isSignUp = false),
-            ),
-            PillItem(
-              label: context.l10n.signUp,
-              isSelected: _isSignUp,
-              onTap: () => setState(() => _isSignUp = true),
+        AnymeXContainer(
+          padding: const EdgeInsets.all(20),
+          radius: 24,
+          color: colors.surfaceContainer,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  AnymeXShape(
+                    size: 48,
+                    color: colors.primaryContainer,
+                    child: Icon(
+                      Icons.cloud_sync_rounded,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AnymeXText(
+                          context.l10n.accountSyncTitle,
+                          size: 18,
+                          variant: TextVariant.bold,
+                        ),
+                        const SizedBox(height: 2),
+                        AnymeXText(
+                          context.l10n.accountSyncSignedOut,
+                          size: 12,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              AnymeXPills(
+                expandEqually: true,
+                scrollable: false,
+                items: [
+                  PillItem(
+                    label: context.l10n.signIn,
+                    isSelected: !_isSignUp,
+                    onTap: () => setState(() {
+                      _isSignUp = false;
+                      _fieldErrors.clear();
+                    }),
+                  ),
+                  PillItem(
+                    label: context.l10n.signUp,
+                    isSelected: _isSignUp,
+                    onTap: () => setState(() {
+                      _isSignUp = true;
+                      _fieldErrors.clear();
+                    }),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (_isSignUp) ...[
+                AnymeXTextField(
+                  controller: _usernameController,
+                  hintText: context.l10n.usernameLabel,
+                  prefixIcon: Icons.alternate_email_rounded,
+                  errorText: _fieldErrors['username'],
+                  autofillHints: const [AutofillHints.username],
+                  onChanged: (_) => _clearFieldError('username'),
+                ),
+                const SizedBox(height: 10),
+              ],
+              AnymeXTextField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                hintText: context.l10n.emailAddress,
+                prefixIcon: Icons.email_rounded,
+                errorText: _fieldErrors['email'],
+                autofillHints: const [AutofillHints.email],
+                onChanged: (_) => _clearFieldError('email'),
+              ),
+              const SizedBox(height: 10),
+              AnymeXTextField(
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                hintText: context.l10n.passwordLabel,
+                prefixIcon: Icons.lock_rounded,
+                errorText: _fieldErrors['password'],
+                autofillHints: _isSignUp
+                    ? const [AutofillHints.newPassword]
+                    : const [AutofillHints.password],
+                onChanged: (_) => _clearFieldError('password'),
+                suffixIcon: AnymeXContainerButton(
+                  onTap: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  padding: const EdgeInsets.all(8),
+                  radius: 10,
+                  child: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_rounded
+                        : Icons.visibility_off_rounded,
+                    size: 19,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              if (_isSignUp) ...[
+                const SizedBox(height: 10),
+                AnymeXTextField(
+                  controller: _confirmController,
+                  obscureText: _obscurePassword,
+                  hintText: context.l10n.confirmPasswordLabel,
+                  prefixIcon: Icons.lock_outline_rounded,
+                  errorText: _fieldErrors['confirm'],
+                  autofillHints: const [AutofillHints.newPassword],
+                  onChanged: (_) => _clearFieldError('confirm'),
+                ),
+              ] else ...[
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: AnymeXContainerButton(
+                    onTap: _busy ? null : _forgotPassword,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    radius: 10,
+                    child: AnymeXText(
+                      context.l10n.forgotPassword,
+                      size: 12,
+                      color: colors.primary,
+                      variant: TextVariant.semiBold,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              AnymeXButton(
+                onTap: _busy ? () {} : _submitAuth,
+                variant: ButtonVariant.simple,
+                width: double.infinity,
+                child: _busy
+                    ? const AnymeXProgressIndicator()
+                    : AnymeXText(
+                        _isSignUp ? context.l10n.signUp : context.l10n.signIn,
+                        variant: TextVariant.bold,
+                        color: colors.onPrimary,
+                      ),
+              ),
+              const SizedBox(height: 10),
+              AnymeXButton(
+                onTap: () => navigate(() => const QrLoginDevicesPage()),
+                variant: ButtonVariant.outline,
+                width: double.infinity,
+                child: AnymeXText(
+                  context.l10n.loginWithQr,
+                  color: colors.primary,
+                  variant: TextVariant.semiBold,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        AnymeXSectionBuilder(
+          title: context.l10n.serverSection,
+          margin: EdgeInsets.zero,
+          children: [
+            AnymeXTile(
+              icon: Icons.dns_rounded,
+              title: context.l10n.customServerUrl,
+              subtitle: PocketBaseSyncService.serverUrlRx.value,
+              onTap: _editServerUrl,
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        if (_isSignUp) ...[
-          TextField(
-            controller: _usernameController,
-            decoration: _fieldDecoration(
-              hint: context.l10n.usernameLabel,
-              icon: Icons.alternate_email_rounded,
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        TextField(
-          controller: _emailController,
-          keyboardType: TextInputType.emailAddress,
-          decoration: _fieldDecoration(
-            hint: context.l10n.emailAddress,
-            icon: Icons.email_rounded,
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _passwordController,
-          obscureText: _obscurePassword,
-          decoration: _fieldDecoration(
-            hint: context.l10n.passwordLabel,
-            icon: Icons.lock_rounded,
-            suffixIcon: IconButton(
-              onPressed: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_rounded
-                    : Icons.visibility_off_rounded,
-                size: 19,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-        if (_isSignUp) ...[
-          const SizedBox(height: 10),
-          TextField(
-            controller: _confirmController,
-            obscureText: _obscurePassword,
-            decoration: _fieldDecoration(
-              hint: context.l10n.confirmPasswordLabel,
-              icon: Icons.lock_outline_rounded,
-            ),
-          ),
-        ] else ...[
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _busy ? null : _forgotPassword,
-              child: AnymeXText(
-                context.l10n.forgotPassword,
-                size: 12,
-                color: colors.primary,
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 14),
-        AnymeXButton(
-          onTap: () {
-            if (!_busy) _submitAuth();
-          },
-          variant: ButtonVariant.simple,
-          width: double.infinity,
-          child: AnymeXText(
-            _isSignUp ? context.l10n.signUp : context.l10n.signIn,
-            variant: TextVariant.bold,
-            color: colors.onPrimary,
-          ),
-        ),
-        const SizedBox(height: 10),
-        AnymeXButton(
-          onTap: () => navigate(() => const QrLoginDevicesPage()),
-          variant: ButtonVariant.outline,
-          width: double.infinity,
-          child: AnymeXText(
-            context.l10n.loginWithQr,
-            color: colors.primary,
-            variant: TextVariant.semiBold,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.center,
-          child: TextButton(
-            onPressed: () =>
-                setState(() => _showServerInput = !_showServerInput),
-            child: AnymeXText(
-              context.l10n.customServerUrl,
-              size: 12,
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ),
-        if (_showServerInput) ...[
-          const SizedBox(height: 6),
-          TextField(
-            controller: _serverController,
-            keyboardType: TextInputType.url,
-            decoration: _fieldDecoration(
-              hint: PocketBaseSyncService.defaultServerUrl,
-              icon: Icons.dns_rounded,
-            ),
-          ),
-          const SizedBox(height: 8),
-          AnymeXButton(
-            onTap: () async {
-              await PocketBaseSyncService.setCustomServerUrl(
-                _serverController.text,
-              );
-              if (mounted) setState(() => _showServerInput = false);
-            },
-            variant: ButtonVariant.outline,
-            width: double.infinity,
-            child: AnymeXText(
-              context.l10n.saveServerUrl,
-              color: colors.primary,
-              variant: TextVariant.semiBold,
-            ),
-          ),
-        ],
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return AnymeXScaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Get.back(),
-                    icon: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: colors.onSurface,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  AnymeXText(
-                    context.l10n.cloudSyncTitle,
-                    size: 18,
-                    variant: TextVariant.bold,
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                child: Obx(() {
-                  return PocketBaseSyncService.isSignedIn
-                      ? _buildSignedInView(context)
-                      : _buildSignedOutView(context);
-                }),
-              ),
-            ),
-          ],
+      showHeader: true,
+      headerTitle: context.l10n.accountSyncTitle,
+      body: Builder(
+        builder: (ctx) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16, AnymeXHeaderScope.of(ctx), 16, 28),
+          child: Obx(() {
+            return PocketBaseSyncService.isSignedIn
+                ? _buildSignedInView(context)
+                : _buildSignedOutView(context);
+          }),
         ),
       ),
     );

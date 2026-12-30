@@ -155,7 +155,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     badge: item.title == 'App Language'
                         ? AnymeXBadge.newBadge(context)
                         : null,
-                    subtitle: settingsLabel(context.l10n, item.section ?? category),
+                    subtitle:
+                        settingsLabel(context.l10n, item.section ?? category),
                     onTap: () async {
                       final builder = SettingsRegistry.categoryRoutes[category];
                       if (builder != null) {
@@ -185,8 +186,9 @@ class _SettingsPageState extends State<SettingsPage> {
           final remember = ProfileService.rememberLastProfileRx.value;
           final syncSignedIn = PocketBaseSyncService.isSignedIn;
           final syncSubtitle = syncSignedIn
-              ? '@${PocketBaseSyncService.displayName}'
-              : context.l10n.cloudSyncSignedOut;
+              ? context.l10n
+                  .accountSyncSignedInAs(PocketBaseSyncService.displayName)
+              : context.l10n.accountSyncSignedOut;
           return AnymeXSectionBuilder(
             title: context.l10n.profilesTitle,
             children: [
@@ -209,7 +211,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               _buildTile(
                 icon: Icons.cloud_sync_rounded,
-                title: context.l10n.cloudSyncTitle,
+                title: context.l10n.accountSyncTitle,
                 description: syncSubtitle,
                 customTap: () => navigate(() => const ProfileSyncPage()),
               ),
@@ -234,7 +236,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   title: settingsLabel(context.l10n, cat.title),
                   description: settingsLabel(context.l10n, cat.description),
                   destination: cat.destination,
-                  badge: cat.id == 'common' ? AnymeXBadge.newBadge(context) : null,
+                  badge:
+                      cat.id == 'common' ? AnymeXBadge.newBadge(context) : null,
                 ),
             ],
           ),

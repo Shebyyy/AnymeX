@@ -9430,6 +9430,35 @@
   "setupProfileTitle": "Set up your profile",
   "cloudSyncTitle": "Cloud Sync",
   "cloudSyncSignedOut": "Sync profiles across devices",
+  "accountSyncTitle": "Account & Sync",
+  "accountSyncSignedOut": "Sign in to sync profiles across devices",
+  "accountSyncSignedInAs": "Signed in as @{name}",
+  "syncServerUnreachable": "Server unreachable. Check your connection or server URL.",
+  "syncWrongCredentials": "Incorrect email or password.",
+  "syncEmailInvalid": "Enter a valid email address.",
+  "syncEmailInUse": "This email is already in use.",
+  "syncPasswordTooShort": "Password must be at least 8 characters.",
+  "syncPasswordsMismatch": "Passwords do not match.",
+  "syncNameRequired": "Enter a username.",
+  "syncEmailRequired": "Enter your email.",
+  "syncPasswordRequired": "Enter your password.",
+  "syncSessionExpired": "Session expired. Sign in again.",
+  "syncRequestFailed": "Request failed. Try again.",
+  "syncPasswordMinLength": "Password must be at least {min} characters.",
+  "@syncPasswordMinLength": {
+    "placeholders": {
+      "min": {"type": "String"}
+    }
+  },
+  "syncInvalidServerUrl": "Enter a valid http(s) server URL.",
+  "syncQrCodeNotFound": "Login code not found or expired. Generate a new one.",
+  "syncCodeRequired": "Enter the login code.",
+  "syncNotSignedIn": "Sign in to continue.",
+  "syncServerTimeout": "Server did not respond. Check your connection or server URL.",
+  "syncBackupExportFailed": "Could not export backup. Try again.",
+  "syncBackupImportFailed": "Could not import backup. Check the file and try again.",
+  "accountCreated": "Account created successfully.",
+  "signedIn": "Signed in successfully.",
   "cloudSyncSynced": "Synced",
   "cloudSyncSyncing": "Syncing...",
   "cloudSyncOffline": "Offline ({count} queued)",
@@ -9535,6 +9564,14 @@
   "@activeSessionsCount": {
     "placeholders": {
       "count": {
+        "type": "String"
+      }
+    }
+  },
+  "defaultProfileName": "Profile {number}",
+  "@defaultProfileName": {
+    "placeholders": {
+      "number": {
         "type": "String"
       }
     }

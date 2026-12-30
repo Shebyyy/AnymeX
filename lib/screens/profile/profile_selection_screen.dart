@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:anymex/l10n/l10n_extension.dart';
@@ -8,12 +9,14 @@ import 'package:anymex/screens/profile/widgets/pin_entry_dialog.dart';
 import 'package:anymex/screens/profile/widgets/profile_edit_sheet.dart';
 import 'package:anymex/services/image_upload_service.dart';
 import 'package:anymex/services/profile_service.dart';
+import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
@@ -57,11 +60,11 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
       setState(() => _onboardImage = image);
     } on ImageAttachmentException catch (e) {
       if (mounted) {
-        snackBar(ImageAttachmentHelper.message(e, context.l10n));
+        errorSnackBar(ImageAttachmentHelper.message(e, context.l10n));
       }
     } catch (_) {
       if (mounted) {
-        snackBar(context.l10n.imageAttachmentFailed);
+        errorSnackBar(context.l10n.imageAttachmentFailed);
       }
     }
   }
@@ -70,7 +73,8 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
     if (_creatingFirst) return;
     setState(() => _creatingFirst = true);
     final rawName = _onboardNameController.text.trim();
-    final name = rawName.isNotEmpty ? rawName : 'Profile 1';
+    final name =
+        rawName.isNotEmpty ? rawName : context.l10n.defaultProfileName('1');
     final picked = _onboardImage;
     String? localPath;
     if (picked != null) {
@@ -114,6 +118,36 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
     if (mounted) setState(() => _creatingFirst = false);
   }
 
+  Widget _actionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    Color? color,
+  }) {
+    final colors = context.colors;
+    final accent = color ?? colors.primary;
+    return AnymeXButton(
+      onTap: onTap,
+      variant: ButtonVariant.outline,
+      borderColor: accent.opaque(0.45, iReallyMeanIt: true),
+      borderRadius: BorderRadius.circular(14),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 17, color: accent),
+          const SizedBox(width: 8),
+          AnymeXText(
+            label,
+            color: accent,
+            variant: TextVariant.semiBold,
+            size: 13,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildOnboarding(BuildContext context) {
     final colors = context.colors;
     final displayName = _onboardNameController.text.trim();
@@ -135,18 +169,21 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                     variant: TextVariant.bold,
                   ),
                   const SizedBox(height: 24),
-                  GestureDetector(
+                  AnymeXContainerButton(
                     onTap: _pickOnboardingAvatar,
+                    radius: 48,
                     child: Stack(
                       children: [
                         AnymeXShape(
                           size: 96,
                           color: previewColor,
                           child: _onboardImage != null
-                              ? Image.memory(
-                                  _onboardImage!.bytes,
+                              ? AnymeXImage(
+                                  imageUrl:
+                                      'data:${_onboardImage!.mimeType};base64,${base64Encode(_onboardImage!.bytes)}',
                                   width: 96,
                                   height: 96,
+                                  radius: 0,
                                   fit: BoxFit.cover,
                                 )
                               : Center(
@@ -179,27 +216,11 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  TextField(
+                  AnymeXTextField(
                     controller: _onboardNameController,
                     onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      hintText: context.l10n.profileName,
-                      filled: true,
-                      fillColor: colors.surfaceContainerHigh,
-                      prefixIcon: Icon(
-                        Icons.person_rounded,
-                        size: 19,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
+                    hintText: context.l10n.profileName,
+                    prefixIcon: Icons.person_rounded,
                   ),
                   const SizedBox(height: 16),
                   Wrap(
@@ -208,40 +229,30 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                     alignment: WrapAlignment.center,
                     children: kProfileColors.map((hex) {
                       final isSelected = hex == _onboardColor;
-                      return GestureDetector(
+                      return AnymeXContainerButton(
                         onTap: () => setState(() => _onboardColor = hex),
-                        child: AnymeXContainer(
-                          width: 32,
-                          height: 32,
-                          color: ProfileService.parseHexColor(hex),
-                          shape: BoxShape.circle,
-                          border: isSelected
-                              ? Border.all(color: colors.onSurface, width: 3)
-                              : null,
-                        ),
+                        width: 32,
+                        height: 32,
+                        radius: 16,
+                        color: ProfileService.parseHexColor(hex),
+                        border: isSelected
+                            ? BorderSide(color: colors.onSurface, width: 3)
+                            : null,
                       );
                     }).toList(),
                   ),
                   const SizedBox(height: 14),
-                  TextButton.icon(
-                    onPressed: () async {
+                  _actionButton(
+                    icon: Icons.lock_rounded,
+                    label: _onboardPin != null
+                        ? context.l10n.changePin
+                        : context.l10n.setPin,
+                    onTap: () async {
                       final pin = await PinEntryDialog.promptNewPin(context);
                       if (pin != null && mounted) {
                         setState(() => _onboardPin = pin);
                       }
                     },
-                    icon: Icon(
-                      Icons.lock_rounded,
-                      size: 16,
-                      color: colors.primary,
-                    ),
-                    label: AnymeXText(
-                      _onboardPin != null
-                          ? context.l10n.changePin
-                          : context.l10n.setPin,
-                      color: colors.primary,
-                      variant: TextVariant.semiBold,
-                    ),
                   ),
                   const SizedBox(height: 18),
                   AnymeXButton(
@@ -257,18 +268,10 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  TextButton.icon(
-                    onPressed: () => Get.to(() => const ProfileSyncPage()),
-                    icon: Icon(
-                      Icons.cloud_sync_rounded,
-                      size: 18,
-                      color: colors.primary,
-                    ),
-                    label: AnymeXText(
-                      context.l10n.cloudSyncTitle,
-                      color: colors.primary,
-                      variant: TextVariant.semiBold,
-                    ),
+                  _actionButton(
+                    icon: Icons.cloud_sync_rounded,
+                    label: context.l10n.accountSyncTitle,
+                    onTap: () => navigate(() => const ProfileSyncPage()),
                   ),
                 ],
               ),
@@ -300,7 +303,7 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
       );
       if (!mounted) return;
       if (!ok) {
-        snackBar(context.l10n.invalidPin);
+        errorSnackBar(context.l10n.invalidPin);
         return;
       }
     }
@@ -329,10 +332,11 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
     if (localPath != null &&
         localPath.isNotEmpty &&
         File(localPath).existsSync()) {
-      return Image.file(
-        File(localPath),
+      return AnymeXImage(
+        imageUrl: localPath,
         width: 92,
         height: 92,
+        radius: 0,
         fit: BoxFit.cover,
       );
     }
@@ -341,6 +345,7 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
         imageUrl: profile.avatarUrl!,
         width: 92,
         height: 92,
+        radius: 0,
         fit: BoxFit.cover,
       );
     }
@@ -364,57 +369,42 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
     final colors = context.colors;
 
     return AnymeXScaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 16, 0),
-              child: Row(
-                children: [
-                  if (widget.showBackButton)
-                    IconButton(
-                      onPressed: () => Get.back(),
-                      icon: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: colors.onSurface,
-                        size: 20,
-                      ),
-                    )
-                  else
-                    const SizedBox(width: 48),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: () => setState(() => _editMode = !_editMode),
-                    icon: Icon(
-                      _editMode ? Icons.check_rounded : Icons.edit_rounded,
-                      size: 18,
-                      color: colors.primary,
-                    ),
-                    label: AnymeXText(
-                      _editMode
-                          ? context.l10n.actionDone
-                          : context.l10n.editProfile,
-                      color: colors.primary,
-                      variant: TextVariant.semiBold,
-                    ),
-                  ),
-                ],
+      showHeader: true,
+      headerTitle:
+          _editMode ? context.l10n.manageProfiles : context.l10n.whosWatching,
+      headerAction: Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: AnymeXContainerButton(
+          onTap: () => setState(() => _editMode = !_editMode),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          radius: 12,
+          color: colors.primary.opaque(0.12, iReallyMeanIt: true),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _editMode ? Icons.check_rounded : Icons.edit_rounded,
+                size: 17,
+                color: colors.primary,
               ),
-            ),
-            const Spacer(),
-            AnymeXText(
-              widget.isOnboarding
-                  ? context.l10n.setupProfileTitle
-                  : (_editMode
-                      ? context.l10n.manageProfiles
-                      : context.l10n.whosWatching),
-              size: 24,
-              variant: TextVariant.bold,
-            ),
-            const SizedBox(height: 28),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Obx(() {
+              const SizedBox(width: 6),
+              AnymeXText(
+                _editMode ? context.l10n.actionDone : context.l10n.editProfile,
+                color: colors.primary,
+                variant: TextVariant.semiBold,
+                size: 13,
+              ),
+            ],
+          ),
+        ),
+      ),
+      body: Builder(
+        builder: (ctx) => SafeArea(
+          child: Column(
+            children: [
+              SizedBox(height: AnymeXHeaderScope.of(ctx)),
+              const Spacer(),
+              Obx(() {
                 final items = ProfileService.profiles;
                 final canAdd = ProfileService.canAddProfile;
 
@@ -428,35 +418,15 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                   ],
                 );
               }),
-            ),
-            if (widget.isOnboarding) ...[
-              const SizedBox(height: 36),
-              AnymeXButton(
-                onTap: () => _onTapProfile(ProfileService.activeProfile),
-                variant: ButtonVariant.simple,
-                child: AnymeXText(
-                  context.l10n.actionDone,
-                  variant: TextVariant.bold,
-                  color: colors.onPrimary,
-                ),
+              const SizedBox(height: 28),
+              _actionButton(
+                icon: Icons.cloud_sync_rounded,
+                label: context.l10n.accountSyncTitle,
+                onTap: () => navigate(() => const ProfileSyncPage()),
               ),
-              const SizedBox(height: 10),
-              TextButton.icon(
-                onPressed: () => Get.to(() => const ProfileSyncPage()),
-                icon: Icon(
-                  Icons.cloud_sync_rounded,
-                  size: 18,
-                  color: colors.primary,
-                ),
-                label: AnymeXText(
-                  context.l10n.cloudSyncTitle,
-                  color: colors.primary,
-                  variant: TextVariant.semiBold,
-                ),
-              ),
+              const Spacer(flex: 2),
             ],
-            const Spacer(flex: 2),
-          ],
+          ),
         ),
       ),
     );
@@ -466,100 +436,96 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
     final bg = ProfileService.parseHexColor(profile.avatarColorHex);
     final isActive = profile.id == ProfileService.activeProfileId;
 
-    return InkWell(
+    return AnymeXContainerButton(
       onTap: () => _onTapProfile(profile),
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        width: 108,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              children: [
-                AnymeXShape(
-                  size: 92,
-                  color: bg,
-                  child: _buildAvatarContent(profile),
-                ),
-                if (_editMode)
-                  Positioned.fill(
-                    child: AnymeXShape(
-                      size: 92,
-                      color: Colors.black.withValues(alpha: 0.45),
-                      child: const Center(
-                        child: Icon(
-                          Icons.edit_rounded,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                      ),
-                    ),
-                  )
-                else if (profile.hasPin)
-                  Positioned(
-                    right: 6,
-                    bottom: 6,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.lock_rounded,
+      width: 108,
+      radius: 18,
+      color: Colors.transparent,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            children: [
+              AnymeXShape(
+                size: 92,
+                color: bg,
+                child: _buildAvatarContent(profile),
+              ),
+              if (_editMode)
+                Positioned.fill(
+                  child: AnymeXShape(
+                    size: 92,
+                    color: Colors.black.withValues(alpha: 0.45),
+                    child: const Center(
+                      child: Icon(
+                        Icons.edit_rounded,
                         color: Colors.white,
-                        size: 14,
+                        size: 28,
                       ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            AnymeXText(
-              profile.name,
-              size: 14,
-              variant: isActive ? TextVariant.bold : TextVariant.semiBold,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+                )
+              else if (profile.hasPin)
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: AnymeXContainer(
+                    padding: const EdgeInsets.all(4),
+                    color: Colors.black.withValues(alpha: 0.65),
+                    shape: BoxShape.circle,
+                    child: const Icon(
+                      Icons.lock_rounded,
+                      color: Colors.white,
+                      size: 14,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          AnymeXText(
+            profile.name,
+            size: 14,
+            variant: isActive ? TextVariant.bold : TextVariant.semiBold,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildAddCard() {
     final colors = context.colors;
-    return InkWell(
+    return AnymeXContainerButton(
       onTap: _onAddProfile,
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        width: 108,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnymeXShape(
-              size: 92,
-              color: colors.surfaceContainerHighest,
-              child: Center(
-                child: Icon(
-                  Icons.add_rounded,
-                  size: 36,
-                  color: colors.onSurfaceVariant,
-                ),
+      width: 108,
+      radius: 18,
+      color: Colors.transparent,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnymeXShape(
+            size: 92,
+            color: colors.surfaceContainerHighest,
+            child: Center(
+              child: Icon(
+                Icons.add_rounded,
+                size: 36,
+                color: colors.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 10),
-            AnymeXText(
-              context.l10n.addProfile,
-              size: 14,
-              variant: TextVariant.semiBold,
-              color: colors.onSurfaceVariant,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          AnymeXText(
+            context.l10n.addProfile,
+            size: 14,
+            variant: TextVariant.semiBold,
+            color: colors.onSurfaceVariant,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }

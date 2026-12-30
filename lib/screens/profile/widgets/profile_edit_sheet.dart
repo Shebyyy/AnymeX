@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:anymex/l10n/l10n_extension.dart';
@@ -14,6 +15,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -92,11 +94,11 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
       });
     } on ImageAttachmentException catch (e) {
       if (mounted) {
-        snackBar(ImageAttachmentHelper.message(e, context.l10n));
+        errorSnackBar(ImageAttachmentHelper.message(e, context.l10n));
       }
     } catch (_) {
       if (mounted) {
-        snackBar(context.l10n.imageAttachmentFailed);
+        errorSnackBar(context.l10n.imageAttachmentFailed);
       }
     }
   }
@@ -157,12 +159,14 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
       final created = await ProfileService.createProfile(
         name: name.isNotEmpty
             ? name
-            : 'Profile ${ProfileService.profiles.length + 1}',
+            : context.l10n.defaultProfileName(
+                (ProfileService.profiles.length + 1).toString(),
+              ),
         avatarColorHex: _selectedColor,
         pin: _pendingPin,
       );
       if (created == null) {
-        if (mounted) snackBar(context.l10n.maxProfilesReached);
+        if (mounted) errorSnackBar(context.l10n.maxProfilesReached);
       } else if (picked != null) {
         final localPath = await ProfileService.saveLocalAvatar(
           profileId: created.id,
@@ -207,7 +211,7 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
     final pin = await PinEntryDialog.promptNewPin(context);
     if (pin == null || !mounted) return;
     if (pin.length != 4) {
-      snackBar(context.l10n.pinMustBeDigits);
+      errorSnackBar(context.l10n.pinMustBeDigits);
       return;
     }
     setState(() {
@@ -218,10 +222,12 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
 
   Widget _buildAvatarPreview(Color previewColor, String displayName) {
     if (!_clearPhoto && _pickedImage != null) {
-      return Image.memory(
-        _pickedImage!.bytes,
+      return AnymeXImage(
+        imageUrl:
+            'data:${_pickedImage!.mimeType};base64,${base64Encode(_pickedImage!.bytes)}',
         width: 84,
         height: 84,
+        radius: 0,
         fit: BoxFit.cover,
       );
     }
@@ -230,10 +236,11 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
         localPath != null &&
         localPath.isNotEmpty &&
         File(localPath).existsSync()) {
-      return Image.file(
-        File(localPath),
+      return AnymeXImage(
+        imageUrl: localPath,
         width: 84,
         height: 84,
+        radius: 0,
         fit: BoxFit.cover,
       );
     }
@@ -278,8 +285,9 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
           Center(
             child: Column(
               children: [
-                GestureDetector(
+                AnymeXContainerButton(
                   onTap: _pickAvatar,
+                  radius: 42,
                   child: Stack(
                     children: [
                       AnymeXShape(
@@ -305,11 +313,16 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                   ),
                 ),
                 if (_hasAnyPhoto)
-                  TextButton(
-                    onPressed: () => setState(() {
+                  AnymeXContainerButton(
+                    onTap: () => setState(() {
                       _pickedImage = null;
                       _clearPhoto = true;
                     }),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    radius: 10,
                     child: AnymeXText(
                       context.l10n.removePhoto,
                       size: 12,
@@ -320,27 +333,10 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          TextField(
+          AnymeXTextField(
             controller: _nameController,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: context.l10n.profileName,
-              filled: true,
-              fillColor: colors.surfaceContainerHigh,
-              prefixIcon: Icon(
-                Icons.person_rounded,
-                size: 19,
-                color: colors.onSurfaceVariant,
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 14,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: BorderSide.none,
-              ),
-            ),
+            hintText: context.l10n.profileName,
+            prefixIcon: Icons.person_rounded,
           ),
           const SizedBox(height: 16),
           AnymeXText(
@@ -355,17 +351,15 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
             runSpacing: 10,
             children: kProfileColors.map((hex) {
               final isSelected = hex == _selectedColor;
-              return GestureDetector(
+              return AnymeXContainerButton(
                 onTap: () => setState(() => _selectedColor = hex),
-                child: AnymeXContainer(
-                  width: 34,
-                  height: 34,
-                  color: ProfileService.parseHexColor(hex),
-                  shape: BoxShape.circle,
-                  border: isSelected
-                      ? Border.all(color: colors.onSurface, width: 3)
-                      : null,
-                ),
+                width: 34,
+                height: 34,
+                radius: 17,
+                color: ProfileService.parseHexColor(hex),
+                border: isSelected
+                    ? BorderSide(color: colors.onSurface, width: 3)
+                    : null,
               );
             }).toList(),
           ),
@@ -379,8 +373,13 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                   variant: TextVariant.semiBold,
                 ),
               ),
-              TextButton(
-                onPressed: _handleSetPin,
+              AnymeXContainerButton(
+                onTap: _handleSetPin,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                radius: 10,
                 child: AnymeXText(
                   _effectiveHasPin
                       ? context.l10n.changePin
@@ -389,11 +388,16 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                 ),
               ),
               if (_effectiveHasPin)
-                TextButton(
-                  onPressed: () => setState(() {
+                AnymeXContainerButton(
+                  onTap: () => setState(() {
                     _pendingPin = null;
                     _clearPin = true;
                   }),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  radius: 10,
                   child: AnymeXText(
                     context.l10n.removePin,
                     color: colors.error,

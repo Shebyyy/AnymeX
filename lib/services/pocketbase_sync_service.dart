@@ -13,6 +13,7 @@ import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/main.dart' show isar;
 import 'package:anymex/models/profile/user_profile.dart';
 import 'package:anymex/services/profile_service.dart';
+import 'package:anymex/services/sync_error.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:isar_community/isar.dart';
@@ -484,9 +485,8 @@ class PocketBaseSyncService {
       _outbox
         ..clear()
         ..addAll(
-          list
-              .whereType<Map>()
-              .map((e) => SyncOutboxEntry.fromJson(Map<String, dynamic>.from(e))),
+          list.whereType<Map>().map(
+              (e) => SyncOutboxEntry.fromJson(Map<String, dynamic>.from(e))),
         );
       pendingCountRx.value = _outbox.length;
     } catch (_) {}
@@ -502,12 +502,31 @@ class PocketBaseSyncService {
     } catch (_) {}
   }
 
-  static Future<void> setCustomServerUrl(String url) async {
-    final normalized = _normalizeUrl(url);
-    if (normalized == serverUrlRx.value) return;
+  static Future<SyncError?> setCustomServerUrl(String url) async {
+    final trimmed = url.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        !uri.hasScheme ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        !uri.hasAuthority) {
+      return const SyncError(SyncErrorKind.invalidServerUrl);
+    }
+    final normalized = _normalizeUrl(trimmed);
+    final probe = PocketBase(normalized);
+    try {
+      final res = await http
+          .get(Uri.parse('${probe.baseURL}/api/health'))
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode != 200) {
+        return const SyncError(SyncErrorKind.serverUnreachable);
+      }
+    } catch (_) {
+      return const SyncError(SyncErrorKind.serverUnreachable);
+    }
+    if (normalized == serverUrlRx.value) return null;
     await _unsubscribeRealtime();
     serverUrlRx.value = normalized;
-    _client = PocketBase(normalized);
+    _client = probe;
     userIdRx.value = null;
     userEmailRx.value = null;
     usernameRx.value = null;
@@ -515,6 +534,7 @@ class PocketBaseSyncService {
     devicesRx.clear();
     statusRx.value = SyncConnectionState.signedOut;
     await _saveState();
+    return null;
   }
 
   static Future<int?> checkServerHealth() async {
@@ -535,7 +555,7 @@ class PocketBaseSyncService {
     }
   }
 
-  static Future<String?> signUp({
+  static Future<SyncError?> signUp({
     required String username,
     required String email,
     required String password,
@@ -551,13 +571,13 @@ class PocketBaseSyncService {
       });
       return await signIn(email: email, password: password);
     } on ClientException catch (e) {
-      return _extractError(e);
+      return SyncError.fromClientException(e);
     } catch (e) {
-      return e.toString();
+      return SyncError.fromException(e);
     }
   }
 
-  static Future<String?> signIn({
+  static Future<SyncError?> signIn({
     required String email,
     required String password,
   }) async {
@@ -576,13 +596,13 @@ class PocketBaseSyncService {
       unawaited(syncNow());
       return null;
     } on ClientException catch (e) {
-      return _extractError(e);
+      return SyncError.fromClientException(e);
     } catch (e) {
-      return e.toString();
+      return SyncError.fromException(e);
     }
   }
 
-  static Future<String?> signInWithToken(String token) async {
+  static Future<SyncError?> signInWithToken(String token) async {
     try {
       final pb = _ensureClient();
       pb.authStore.save(token, null);
@@ -595,10 +615,10 @@ class PocketBaseSyncService {
       return null;
     } on ClientException catch (e) {
       pbClearAuth();
-      return _extractError(e);
+      return SyncError.fromClientException(e);
     } catch (e) {
       pbClearAuth();
-      return e.toString();
+      return SyncError.fromException(e);
     }
   }
 
@@ -606,10 +626,10 @@ class PocketBaseSyncService {
     _client?.authStore.clear();
   }
 
-  static Future<String?> updateUsername(String newUsername) async {
-    if (!isSignedIn) return 'Not signed in';
+  static Future<SyncError?> updateUsername(String newUsername) async {
+    if (!isSignedIn) return const SyncError(SyncErrorKind.sessionExpired);
     final clean = newUsername.trim();
-    if (clean.isEmpty) return 'Username cannot be empty';
+    if (clean.isEmpty) return const SyncError(SyncErrorKind.nameRequired);
     try {
       final pb = _ensureClient();
       final uid = userIdRx.value!;
@@ -622,39 +642,39 @@ class PocketBaseSyncService {
       await _saveState();
       return null;
     } on ClientException catch (e) {
-      return _extractError(e);
+      return SyncError.fromClientException(e);
     } catch (e) {
-      return e.toString();
+      return SyncError.fromException(e);
     }
   }
 
-  static Future<String?> requestEmailChange(String newEmail) async {
-    if (!isSignedIn) return 'Not signed in';
+  static Future<SyncError?> requestEmailChange(String newEmail) async {
+    if (!isSignedIn) return const SyncError(SyncErrorKind.sessionExpired);
     try {
       final pb = _ensureClient();
       await pb.collection('users').requestEmailChange(newEmail.trim());
       return null;
     } on ClientException catch (e) {
-      return _extractError(e);
+      return SyncError.fromClientException(e);
     } catch (e) {
-      return e.toString();
+      return SyncError.fromException(e);
     }
   }
 
-  static Future<String?> requestPasswordReset(String email) async {
+  static Future<SyncError?> requestPasswordReset(String email) async {
     try {
       final pb = _ensureClient();
       await pb.collection('users').requestPasswordReset(email.trim());
       return null;
     } on ClientException catch (e) {
-      return _extractError(e);
+      return SyncError.fromClientException(e);
     } catch (e) {
-      return e.toString();
+      return SyncError.fromException(e);
     }
   }
 
-  static Future<String?> deleteAccount() async {
-    if (!isSignedIn) return 'Not signed in';
+  static Future<SyncError?> deleteAccount() async {
+    if (!isSignedIn) return const SyncError(SyncErrorKind.sessionExpired);
     try {
       final pb = _ensureClient();
       final uid = userIdRx.value!;
@@ -662,14 +682,14 @@ class PocketBaseSyncService {
       await signOut();
       return null;
     } on ClientException catch (e) {
-      return _extractError(e);
+      return SyncError.fromClientException(e);
     } catch (e) {
-      return e.toString();
+      return SyncError.fromException(e);
     }
   }
 
-  static Future<String?> deleteProfileSecretsOnServer(int profileId) async {
-    if (!isSignedIn) return 'Not signed in';
+  static Future<SyncError?> deleteProfileSecretsOnServer(int profileId) async {
+    if (!isSignedIn) return const SyncError(SyncErrorKind.sessionExpired);
     try {
       final pb = _ensureClient();
       await pb.send(
@@ -679,9 +699,9 @@ class PocketBaseSyncService {
       );
       return null;
     } on ClientException catch (e) {
-      return _extractError(e);
+      return SyncError.fromClientException(e);
     } catch (e) {
-      return e.toString();
+      return SyncError.fromException(e);
     }
   }
 
@@ -750,28 +770,39 @@ class PocketBaseSyncService {
     } catch (_) {}
   }
 
-  static Future<void> revokeDevice(String recordId) async {
-    if (!isSignedIn) return;
-    final pb = _ensureClient();
-    await pb.collection('user_devices').update(recordId, body: {'revoked': true});
-    devicesRx.removeWhere((d) => d.id == recordId);
-  }
-
-  static Future<void> signOutOtherDevices() async {
-    if (!isSignedIn) return;
-    final others =
-        devicesRx.where((d) => d.deviceId != currentDeviceId).toList();
-    for (final d in others) {
-      await revokeDevice(d.id);
+  static Future<SyncError?> revokeDevice(String recordId) async {
+    if (!isSignedIn) return const SyncError(SyncErrorKind.sessionExpired);
+    try {
+      final pb = _ensureClient();
+      await pb
+          .collection('user_devices')
+          .update(recordId, body: {'revoked': true});
+      devicesRx.removeWhere((d) => d.id == recordId);
+      return null;
+    } catch (e) {
+      return SyncError.fromException(e);
     }
   }
 
-  static Future<String?> createQrLoginCode() async {
+  static Future<SyncError?> signOutOtherDevices() async {
+    if (!isSignedIn) return const SyncError(SyncErrorKind.sessionExpired);
+    final others =
+        devicesRx.where((d) => d.deviceId != currentDeviceId).toList();
+    for (final d in others) {
+      final err = await revokeDevice(d.id);
+      if (err != null) return err;
+    }
+    return null;
+  }
+
+  static Future<({String? code, SyncError? error})> createQrLoginCode() async {
     try {
       final pb = _ensureClient();
       final code = _generateId(6).toUpperCase();
-      final expires =
-          DateTime.now().toUtc().add(const Duration(minutes: 2)).toIso8601String();
+      final expires = DateTime.now()
+          .toUtc()
+          .add(const Duration(minutes: 2))
+          .toIso8601String();
       await pb.collection('device_login_requests').create(body: {
         'code': code,
         'status': 'pending',
@@ -780,28 +811,33 @@ class PocketBaseSyncService {
         'platform': _platformLabel,
         'expires_at': expires,
       });
-      return code;
-    } catch (_) {
-      return null;
+      return (code: code, error: null);
+    } catch (e) {
+      return (code: null, error: SyncError.fromException(e));
     }
   }
 
-  static Future<void> watchQrLoginCode(
+  static Future<SyncError?> watchQrLoginCode(
     String code,
     void Function(String token) onApproved,
   ) async {
-    final pb = _ensureClient();
-    await pb.collection('device_login_requests').subscribe('*', (e) async {
-      final rec = e.record;
-      if (rec == null || rec.getStringValue('code') != code) return;
-      if (rec.getStringValue('status') == 'approved') {
-        final token = rec.getStringValue('approved_token');
-        if (token.isNotEmpty) {
-          await pb.collection('device_login_requests').unsubscribe('*');
-          onApproved(token);
+    try {
+      final pb = _ensureClient();
+      await pb.collection('device_login_requests').subscribe('*', (e) async {
+        final rec = e.record;
+        if (rec == null || rec.getStringValue('code') != code) return;
+        if (rec.getStringValue('status') == 'approved') {
+          final token = rec.getStringValue('approved_token');
+          if (token.isNotEmpty) {
+            await pb.collection('device_login_requests').unsubscribe('*');
+            onApproved(token);
+          }
         }
-      }
-    });
+      });
+      return null;
+    } catch (e) {
+      return SyncError.fromException(e);
+    }
   }
 
   static Future<void> stopWatchingQrLoginCode() async {
@@ -810,8 +846,8 @@ class PocketBaseSyncService {
     } catch (_) {}
   }
 
-  static Future<String?> approveQrLogin(String code) async {
-    if (!isSignedIn) return 'Not signed in';
+  static Future<SyncError?> approveQrLogin(String code) async {
+    if (!isSignedIn) return const SyncError(SyncErrorKind.sessionExpired);
     try {
       final pb = _ensureClient();
       await pb.send(
@@ -821,9 +857,9 @@ class PocketBaseSyncService {
       );
       return null;
     } on ClientException catch (e) {
-      return _extractError(e);
+      return SyncError.fromClientException(e);
     } catch (e) {
-      return e.toString();
+      return SyncError.fromException(e);
     }
   }
 
@@ -1212,7 +1248,8 @@ class PocketBaseSyncService {
       localAvatarPath: existing?.localAvatarPath,
       pinSalt: rawSalt.isNotEmpty ? rawSalt : null,
       pinHash: rawHash.isNotEmpty ? rawHash : null,
-      createdAt: existing?.createdAt ?? DateTime.now().toUtc().toIso8601String(),
+      createdAt:
+          existing?.createdAt ?? DateTime.now().toUtc().toIso8601String(),
     );
     await ProfileService.upsertFromSync(merged);
   }
@@ -1372,7 +1409,8 @@ class PocketBaseSyncService {
                 'totalTimeMinutes': existing.totalTimeMinutes,
                 'totalUnitsConsumed': existing.totalUnitsConsumed,
                 'interactionCount': existing.interactionCount,
-                'lastInteracted': existing.lastInteracted.toUtc().toIso8601String(),
+                'lastInteracted':
+                    existing.lastInteracted.toUtc().toIso8601String(),
               },
               remote,
             );
@@ -1591,11 +1629,5 @@ class PocketBaseSyncService {
     _retryTimer = Timer(delay, () {
       if (isSignedIn) unawaited(syncNow());
     });
-  }
-
-  static String _extractError(ClientException e) {
-    final msg = e.response['message'];
-    if (msg is String && msg.isNotEmpty) return msg;
-    return e.originalError?.toString() ?? 'Request failed';
   }
 }

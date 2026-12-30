@@ -42,10 +42,11 @@ class ProfileSettingsPage extends StatelessWidget {
     if (localPath != null &&
         localPath.isNotEmpty &&
         File(localPath).existsSync()) {
-      return Image.file(
-        File(localPath),
+      return AnymeXImage(
+        imageUrl: localPath,
         width: 56,
         height: 56,
+        radius: 0,
         fit: BoxFit.cover,
       );
     }
@@ -116,10 +117,14 @@ class ProfileSettingsPage extends StatelessWidget {
         onConfirm: () => deleteRemote = true,
       ).show(context);
       if (deleteRemote) {
-        final err =
-            await PocketBaseSyncService.deleteProfileSecretsOnServer(profile.id);
+        final err = await PocketBaseSyncService.deleteProfileSecretsOnServer(
+            profile.id);
         if (context.mounted) {
-          snackBar(err ?? context.l10n.secretsDeleted);
+          if (err != null) {
+            errorSnackBar(err.message(context));
+          } else {
+            successSnackBar(context.l10n.secretsDeleted);
+          }
         }
       }
     }
@@ -149,208 +154,161 @@ class ProfileSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return AnymeXScaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Get.back(),
-                    icon: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: colors.onSurface,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  AnymeXText(
-                    context.l10n.profileSettingsTitle,
-                    size: 18,
-                    variant: TextVariant.bold,
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Obx(() {
-                final profile = ProfileService.profiles.firstWhereOrNull(
-                  (p) => p.id == profileId,
-                );
-                if (profile == null) {
-                  return const SizedBox.shrink();
-                }
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+      showHeader: true,
+      headerTitle: context.l10n.profileSettingsTitle,
+      body: Builder(
+        builder: (ctx) => Obx(() {
+          final profile = ProfileService.profiles.firstWhereOrNull(
+            (p) => p.id == profileId,
+          );
+          if (profile == null) {
+            return const SizedBox.shrink();
+          }
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16, AnymeXHeaderScope.of(ctx), 16, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AnymeXContainer(
+                  padding: const EdgeInsets.all(18),
+                  radius: 24,
+                  color: colors.surfaceContainer,
+                  child: Row(
                     children: [
-              AnymeXContainer(
-                padding: const EdgeInsets.all(18),
-                radius: 24,
-                color: colors.surfaceContainer,
-                child: Row(
-                  children: [
-                    AnymeXShape(
-                      size: 56,
-                      color: ProfileService.parseHexColor(profile.avatarColorHex),
-                      child: _buildAvatar(profile),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AnymeXText(
-                            profile.name,
-                            size: 18,
-                            variant: TextVariant.bold,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          AnymeXText(
-                            profile.hasPin
-                                ? context.l10n.pinLock
-                                : context.l10n.editProfile,
-                            size: 12,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ],
+                      AnymeXShape(
+                        size: 56,
+                        color: ProfileService.parseHexColor(
+                            profile.avatarColorHex),
+                        child: _buildAvatar(profile),
                       ),
-                    ),
-                    AnymeXButton(
-                      onTap: () => ProfileEditSheet.show(
-                        context,
-                        profile: profile,
-                        onSaved: () {},
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AnymeXText(
+                              profile.name,
+                              size: 18,
+                              variant: TextVariant.bold,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            AnymeXText(
+                              profile.hasPin
+                                  ? context.l10n.pinLock
+                                  : context.l10n.editProfile,
+                              size: 12,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
                       ),
-                      variant: ButtonVariant.outline,
-                      child: AnymeXText(
-                        context.l10n.editProfile,
-                        size: 12,
-                        variant: TextVariant.semiBold,
+                      AnymeXButton(
+                        onTap: () => ProfileEditSheet.show(
+                          context,
+                          profile: profile,
+                          onSaved: () {},
+                        ),
+                        variant: ButtonVariant.outline,
+                        child: AnymeXText(
+                          context.l10n.editProfile,
+                          size: 12,
+                          variant: TextVariant.semiBold,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              AnymeXSectionBuilder(
-                title: context.l10n.syncSection,
-                margin: EdgeInsets.zero,
-                children: [
-                  AnymeXTile(
-                    icon: Icons.vpn_key_rounded,
-                    title: context.l10n.syncSecretsTitle,
-                    subtitle: context.l10n.syncSecretsSubtitle,
-                    showChevron: false,
-                    trailing: Switch(
+                const SizedBox(height: 16),
+                AnymeXSectionBuilder(
+                  title: context.l10n.syncSection,
+                  margin: EdgeInsets.zero,
+                  children: [
+                    AnymeXTile.toggle(
+                      icon: Icons.vpn_key_rounded,
+                      title: context.l10n.syncSecretsTitle,
+                      subtitle: context.l10n.syncSecretsSubtitle,
                       value: profile.syncSecretsEnabled,
                       onChanged: (val) => _toggleSecrets(context, profile, val),
                     ),
-                    onTap: () => _toggleSecrets(
-                      context,
-                      profile,
-                      !profile.syncSecretsEnabled,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              AnymeXSectionBuilder(
-                title: context.l10n.whatSyncsSection,
-                margin: EdgeInsets.zero,
-                children: [
-                  AnymeXTile(
-                    icon: Icons.person_rounded,
-                    title: context.l10n.scopeProfilesTitle,
-                    subtitle: context.l10n.scopeProfilesSubtitle,
-                    showChevron: false,
-                    trailing: Switch(
+                  ],
+                ),
+                const SizedBox(height: 16),
+                AnymeXSectionBuilder(
+                  title: context.l10n.whatSyncsSection,
+                  margin: EdgeInsets.zero,
+                  children: [
+                    AnymeXTile.toggle(
+                      icon: Icons.person_rounded,
+                      title: context.l10n.scopeProfilesTitle,
+                      subtitle: context.l10n.scopeProfilesSubtitle,
                       value: profile.syncProfilesEnabled,
                       onChanged: (val) => ProfileService.updateSyncPreferences(
                         id: profile.id,
                         syncProfilesEnabled: val,
                       ),
                     ),
-                  ),
-                  AnymeXTile(
-                    icon: Icons.history_rounded,
-                    title: context.l10n.scopeProgressTitle,
-                    subtitle: context.l10n.scopeProgressSubtitle,
-                    showChevron: false,
-                    trailing: Switch(
+                    AnymeXTile.toggle(
+                      icon: Icons.history_rounded,
+                      title: context.l10n.scopeProgressTitle,
+                      subtitle: context.l10n.scopeProgressSubtitle,
                       value: profile.syncProgressEnabled,
                       onChanged: (val) => ProfileService.updateSyncPreferences(
                         id: profile.id,
                         syncProgressEnabled: val,
                       ),
                     ),
-                  ),
-                  AnymeXTile(
-                    icon: Icons.playlist_play_rounded,
-                    title: context.l10n.scopeListsTitle,
-                    subtitle: context.l10n.scopeListsSubtitle,
-                    showChevron: false,
-                    trailing: Switch(
+                    AnymeXTile.toggle(
+                      icon: Icons.playlist_play_rounded,
+                      title: context.l10n.scopeListsTitle,
+                      subtitle: context.l10n.scopeListsSubtitle,
                       value: profile.syncListsEnabled,
                       onChanged: (val) => ProfileService.updateSyncPreferences(
                         id: profile.id,
                         syncListsEnabled: val,
                       ),
                     ),
-                  ),
-                  AnymeXTile(
-                    icon: Icons.tune_rounded,
-                    title: context.l10n.scopeSettingsTitle,
-                    subtitle: context.l10n.scopeSettingsSubtitle,
-                    showChevron: false,
-                    trailing: Switch(
+                    AnymeXTile.toggle(
+                      icon: Icons.tune_rounded,
+                      title: context.l10n.scopeSettingsTitle,
+                      subtitle: context.l10n.scopeSettingsSubtitle,
                       value: profile.syncSettingsEnabled,
                       onChanged: (val) => ProfileService.updateSyncPreferences(
                         id: profile.id,
                         syncSettingsEnabled: val,
                       ),
                     ),
-                  ),
-                  AnymeXTile(
-                    icon: Icons.bar_chart_rounded,
-                    title: context.l10n.scopeStatsTitle,
-                    subtitle: context.l10n.scopeStatsSubtitle,
-                    showChevron: false,
-                    trailing: Switch(
+                    AnymeXTile.toggle(
+                      icon: Icons.bar_chart_rounded,
+                      title: context.l10n.scopeStatsTitle,
+                      subtitle: context.l10n.scopeStatsSubtitle,
                       value: profile.syncStatsEnabled,
                       onChanged: (val) => ProfileService.updateSyncPreferences(
                         id: profile.id,
                         syncStatsEnabled: val,
                       ),
                     ),
+                  ],
+                ),
+                if (profile.id != 1) ...[
+                  const SizedBox(height: 20),
+                  AnymeXButton(
+                    onTap: () => _confirmDelete(context, profile),
+                    variant: ButtonVariant.outline,
+                    borderColor: colors.error,
+                    width: double.infinity,
+                    child: AnymeXText(
+                      context.l10n.deleteProfile,
+                      color: colors.error,
+                      variant: TextVariant.semiBold,
+                    ),
                   ),
                 ],
-              ),
-              if (profile.id != 1) ...[
-                const SizedBox(height: 20),
-                AnymeXButton(
-                  onTap: () => _confirmDelete(context, profile),
-                  variant: ButtonVariant.outline,
-                  borderColor: colors.error,
-                  width: double.infinity,
-                  child: AnymeXText(
-                    context.l10n.deleteProfile,
-                    color: colors.error,
-                    variant: TextVariant.semiBold,
-                  ),
-                ),
               ],
-            ],
-          ),
-        );
-      }),
             ),
-          ],
-        ),
+          );
+        }),
       ),
     );
   }

@@ -1,9 +1,10 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 
 class PinEntryDialog {
   static Future<bool> verify(
@@ -13,114 +14,88 @@ class PinEntryDialog {
   }) async {
     final pinController = TextEditingController();
     String? error;
+    StateSetter? updateDialog;
     var unlocked = false;
 
     await AnymeXDialog(
       title: '${context.l10n.enterPin} · $profileName',
       confirmText: context.l10n.actionDone,
       cancelText: context.l10n.actionCancel,
+      autoDismiss: false,
       contentWidget: StatefulBuilder(
         builder: (ctx, setState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: pinController,
-                autofocus: true,
-                obscureText: true,
-                maxLength: 4,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                  hintText: ctx.l10n.enterPinHint,
-                  errorText: error,
-                  filled: true,
-                  fillColor: Theme.of(ctx).colorScheme.surfaceContainerHigh,
-                  prefixIcon: Icon(
-                    Icons.lock_rounded,
-                    size: 19,
-                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                onChanged: (_) {
-                  if (error != null) {
-                    setState(() => error = null);
-                  }
-                },
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: AnymeXText(
-                    error!,
-                    size: 12,
-                    color: Theme.of(ctx).colorScheme.error,
-                  ),
-                ),
-            ],
+          updateDialog = setState;
+          return AnymeXTextField(
+            controller: pinController,
+            autofocus: true,
+            obscureText: true,
+            maxLength: 4,
+            errorText: error,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            hintText: ctx.l10n.enterPinHint,
+            prefixIcon: Icons.lock_rounded,
+            onChanged: (_) {
+              if (error != null) {
+                setState(() => error = null);
+              }
+            },
           );
         },
       ),
       onConfirm: () {
         if (ProfileService.verifyPin(profileId, pinController.text.trim())) {
           unlocked = true;
+          Get.back();
+        } else {
+          updateDialog?.call(() => error = context.l10n.invalidPin);
         }
       },
     ).show(context);
 
-    final ok = unlocked ||
-        ProfileService.verifyPin(profileId, pinController.text.trim());
     pinController.dispose();
-    return ok && unlocked;
+    return unlocked;
   }
 
   static Future<String?> promptNewPin(BuildContext context) async {
     final pinController = TextEditingController();
     String? result;
+    String? error;
+    StateSetter? updateDialog;
 
     await AnymeXDialog(
       title: context.l10n.setPin,
       confirmText: context.l10n.actionSave,
       cancelText: context.l10n.actionCancel,
-      contentWidget: TextField(
-        controller: pinController,
-        autofocus: true,
-        obscureText: true,
-        maxLength: 4,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(
-          hintText: context.l10n.enterPinHint,
-          filled: true,
-          fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-          prefixIcon: Icon(
-            Icons.lock_rounded,
-            size: 19,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 14,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide.none,
-          ),
-        ),
+      autoDismiss: false,
+      contentWidget: StatefulBuilder(
+        builder: (ctx, setState) {
+          updateDialog = setState;
+          return AnymeXTextField(
+            controller: pinController,
+            autofocus: true,
+            obscureText: true,
+            maxLength: 4,
+            errorText: error,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            hintText: ctx.l10n.enterPinHint,
+            prefixIcon: Icons.lock_rounded,
+            onChanged: (_) {
+              if (error != null) {
+                setState(() => error = null);
+              }
+            },
+          );
+        },
       ),
       onConfirm: () {
         final pin = pinController.text.trim();
         if (pin.length == 4) {
           result = pin;
+          Get.back();
+        } else {
+          updateDialog?.call(() => error = context.l10n.pinMustBeDigits);
         }
       },
     ).show(context);
