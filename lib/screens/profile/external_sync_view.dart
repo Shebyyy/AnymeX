@@ -16,6 +16,8 @@ import 'package:anymex/widgets/anymex_widgets/anymex_textfield.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/screens/profile/external_sync_qr_page.dart';
+import 'package:anymex/utils/function.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -315,6 +317,27 @@ class _ExternalSyncViewState extends State<ExternalSyncView> {
                 ),
               ],
             )),
+        const SizedBox(height: 16),
+        AnymeXSectionBuilder(
+          title: context.l10n.devicesAndLoginSection,
+          margin: EdgeInsets.zero,
+          children: [
+            AnymeXTile(
+              icon: Icons.qr_code_2_rounded,
+              title: context.l10n.loginWithQr,
+              subtitle: context.l10n.scanQrToLoginSubtitle,
+              onTap: () =>
+                  navigate(() => const ExternalSyncQrPage(isReceiver: true)),
+            ),
+            AnymeXTile(
+              icon: Icons.qr_code_scanner_rounded,
+              title: context.l10n.scanQrToLogin,
+              subtitle: context.l10n.scanQrToLoginSubtitle,
+              onTap: () =>
+                  navigate(() => const ExternalSyncQrPage(isReceiver: false)),
+            ),
+          ],
+        ),
         const SizedBox(height: 16),
         Obx(() => AnymeXSectionBuilder(
               title: context.l10n.autoSyncOnLaunch,
