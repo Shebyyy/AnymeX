@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:anymex/services/background/anilist_background_sync.dart';
+import 'package:anymex/services/pocketbase_sync_service.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/screens/profile/profile_selection_screen.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
@@ -224,6 +225,8 @@ void main(List<String> args) async {
 
     await safeCall(() => ProfileService.load(),
         errorMessage: 'Failed to load local profiles');
+    await safeCall(() => PocketBaseSyncService.init(),
+        errorMessage: 'Failed to initialize PocketBase sync');
     await safeCall(() => Database().init(profileId: ProfileService.activeProfileId),
         errorMessage: 'CRITICAL: Database initialization failed');
     await safeCall(() => migrateNovelReaderKeys(),

@@ -9427,5 +9427,30 @@
   "deleteProfileConfirm": "Delete this profile and all its local data?",
   "maxProfilesReached": "Maximum of 6 profiles reached",
   "removePhoto": "Remove photo",
-  "setupProfileTitle": "Set up your profile"
+  "setupProfileTitle": "Set up your profile",
+  "cloudSyncTitle": "Cloud Sync",
+  "cloudSyncSignedOut": "Sync profiles across devices",
+  "cloudSyncSynced": "Synced",
+  "cloudSyncSyncing": "Syncing...",
+  "cloudSyncOffline": "Offline ({count} queued)",
+  "@cloudSyncOffline": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "signIn": "Sign In",
+  "signUp": "Sign Up",
+  "signOut": "Sign Out",
+  "emailAddress": "Email address",
+  "passwordLabel": "Password",
+  "confirmPasswordLabel": "Confirm password",
+  "forgotPassword": "Forgot password?",
+  "resetEmailSent": "Password reset email sent. Check your inbox.",
+  "syncNow": "Sync now",
+  "customServerUrl": "Server URL",
+  "saveServerUrl": "Save server",
+  "passwordsDoNotMatch": "Passwords do not match",
+  "enterValidEmail": "Enter a valid email address"
 }

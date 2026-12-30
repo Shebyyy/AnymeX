@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:anymex/database/database.dart';
 import 'package:anymex/models/profile/user_profile.dart';
+import 'package:anymex/services/pocketbase_sync_service.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -220,6 +221,7 @@ class ProfileService {
     profiles.add(profile);
     profiles.sort((a, b) => a.id.compareTo(b.id));
     await _persist();
+    await PocketBaseSyncService.enqueueProfileUpsert(profile);
     return profile;
   }
 
@@ -264,6 +266,19 @@ class ProfileService {
     profiles[idx] = updated;
     profiles.refresh();
     await _persist();
+    await PocketBaseSyncService.enqueueProfileUpsert(updated);
+  }
+
+  static Future<void> upsertFromSync(UserProfile profile) async {
+    final idx = profiles.indexWhere((p) => p.id == profile.id);
+    if (idx == -1) {
+      profiles.add(profile);
+      profiles.sort((a, b) => a.id.compareTo(b.id));
+    } else {
+      profiles[idx] = profile;
+      profiles.refresh();
+    }
+    await _persist();
   }
 
   static bool verifyPin(int id, String pin) {
@@ -272,7 +287,7 @@ class ProfileService {
     return _hashPin(id, profile.pinSalt!, pin) == profile.pinHash;
   }
 
-  static Future<bool> deleteProfile(int id) async {
+  static Future<bool> deleteProfile(int id, {bool fromSync = false}) async {
     if (id == 1 || profiles.length <= 1) return false;
     final idx = profiles.indexWhere((p) => p.id == id);
     if (idx == -1) return false;
@@ -285,6 +300,9 @@ class ProfileService {
     }
     await _persist();
     await deleteLocalAvatarFile(oldLocalAvatar);
+    if (!fromSync) {
+      await PocketBaseSyncService.enqueueProfileDelete(id);
+    }
 
     try {
       _dbDir ??= await Database().getDatabaseDirectory();
