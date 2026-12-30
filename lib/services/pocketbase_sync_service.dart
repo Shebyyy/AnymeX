@@ -619,9 +619,7 @@ class PocketBaseSyncService {
         );
       }
       await SyncCoordinator.activateOurCloud();
-      await _enqueueAllLocalProfiles();
-      await enqueueAllLocalDataForProfile(ProfileService.activeProfileId);
-      unawaited(syncNow());
+      unawaited(_initialSyncAfterSignIn());
       return null;
     } on ClientException catch (e) {
       return SyncError.fromClientException(e);
@@ -651,9 +649,7 @@ class PocketBaseSyncService {
         );
       }
       await SyncCoordinator.activateOurCloud();
-      await _enqueueAllLocalProfiles();
-      await enqueueAllLocalDataForProfile(ProfileService.activeProfileId);
-      unawaited(syncNow());
+      unawaited(_initialSyncAfterSignIn());
       return null;
     } on ClientException catch (e) {
       pbClearAuth();
@@ -1131,6 +1127,14 @@ class PocketBaseSyncService {
     }
   }
 
+
+  static Future<void> _initialSyncAfterSignIn() async {
+    await syncNow();
+    if (!isSignedIn) return;
+    await _enqueueAllLocalProfiles();
+    await enqueueAllLocalDataForProfile(ProfileService.activeProfileId);
+    await syncNow();
+  }
   static Future<void> prepareForHandoff() async {
     lastSyncAtRx.value = null;
     _pendingSettings.clear();
