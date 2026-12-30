@@ -4,6 +4,8 @@ import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/database/database.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/services/pocketbase_sync_service.dart';
+import 'package:anymex/services/profile_service.dart';
+import 'package:anymex/services/sync_error.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:get/get.dart';
 import 'package:path/path.dart' as path;
@@ -99,6 +101,72 @@ class SyncCoordinator {
     }
     if (isOurCloudActive) {
       await PocketBaseSyncService.syncNow();
+    }
+  }
+
+  static Future<SyncError?> switchTo(
+    SyncBackend target, {
+    required SyncHandoffDirection direction,
+  }) async {
+    if (busyRx.value) return const SyncError(SyncErrorKind.switchInProgress);
+    if (target == backendRx.value) return null;
+    if (direction == SyncHandoffDirection.cancel) {
+      return const SyncError(SyncErrorKind.handoffCancelled);
+    }
+    if (target == SyncBackend.none) {
+      await deactivateAll();
+      return null;
+    }
+    if (target == SyncBackend.external &&
+        CloudSyncKeys.provider.get<String>('').isEmpty) {
+      return const SyncError(SyncErrorKind.externalNotConfigured);
+    }
+
+    busyRx.value = true;
+    try {
+      final backup = await exportBackupBeforeSwitch();
+      if (backup == null) return const SyncError(SyncErrorKind.backupFailed);
+
+      if (target == SyncBackend.external) {
+        await PocketBaseSyncService.signOut();
+        await _deactivateExternal();
+        if (!Get.isRegistered<CloudSyncController>()) {
+          return const SyncError(SyncErrorKind.externalNotConfigured);
+        }
+        final controller = Get.find<CloudSyncController>();
+        controller.rebindForActiveProfile();
+        externalProviderRx.value = CloudSyncKeys.provider.get<String>('');
+        backendRx.value = SyncBackend.external;
+        SyncKeys.activeBackend.set('external');
+        if (direction == SyncHandoffDirection.keepLocal) {
+          await controller.uploadAllProfiles();
+        } else {
+          await controller.syncNow(userInitiated: false);
+        }
+        return null;
+      }
+
+      await activateOurCloud();
+      await PocketBaseSyncService.prepareForHandoff();
+      if (direction == SyncHandoffDirection.keepLocal) {
+        await PocketBaseSyncService.enqueueAllLocalProfiles();
+        await PocketBaseSyncService.enqueueAllLocalDataForProfile(
+          ProfileService.activeProfileId,
+        );
+      }
+      await PocketBaseSyncService.syncNow();
+      if (direction == SyncHandoffDirection.useRemote) {
+        await PocketBaseSyncService.enqueueAllLocalProfiles();
+        await PocketBaseSyncService.enqueueAllLocalDataForProfile(
+          ProfileService.activeProfileId,
+        );
+        await PocketBaseSyncService.syncNow();
+      }
+      return null;
+    } catch (e) {
+      return SyncError.fromExternalException(e);
+    } finally {
+      busyRx.value = false;
     }
   }
 

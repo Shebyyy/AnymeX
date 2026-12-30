@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:anymex/controllers/sync/sync_coordinator.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/profile/user_profile.dart';
+import 'package:anymex/screens/profile/external_sync_view.dart';
 import 'package:anymex/screens/profile/profile_settings_page.dart';
 import 'package:anymex/screens/profile/qr_login_devices_page.dart';
+import 'package:anymex/screens/profile/sync_handoff_dialog.dart';
 import 'package:anymex/services/pocketbase_sync_service.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/services/sync_error.dart';
@@ -43,10 +46,15 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
   final Map<String, String> _fieldErrors = {};
   bool _isSignUp = false;
   bool _busy = false;
+  SyncBackend _backendTab = SyncBackend.ourCloud;
+  SyncHandoffDirection? _pendingHandoffDirection;
 
   @override
   void initState() {
     super.initState();
+    _backendTab = SyncCoordinator.isExternalActive
+        ? SyncBackend.external
+        : SyncBackend.ourCloud;
     if (PocketBaseSyncService.isSignedIn) {
       PocketBaseSyncService.checkServerHealth();
       PocketBaseSyncService.loadDevices();
@@ -119,6 +127,11 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
 
   Future<void> _submitAuth() async {
     if (_busy || !_validateAuth()) return;
+    if (SyncCoordinator.isExternalActive && _pendingHandoffDirection == null) {
+      final direction = await SyncHandoffDialog.ask(context);
+      if (direction == null || !mounted) return;
+      _pendingHandoffDirection = direction;
+    }
     setState(() => _busy = true);
     final err = _isSignUp
         ? await PocketBaseSyncService.signUp(
@@ -126,11 +139,14 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
             email: _emailController.text.trim(),
             password: _passwordController.text,
             passwordConfirm: _confirmController.text,
+            handoffDirection: _pendingHandoffDirection,
           )
         : await PocketBaseSyncService.signIn(
             email: _emailController.text.trim(),
             password: _passwordController.text,
+            handoffDirection: _pendingHandoffDirection,
           );
+    _pendingHandoffDirection = null;
     if (!mounted) return;
     setState(() => _busy = false);
     if (err != null) {
@@ -848,6 +864,55 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
     );
   }
 
+  Future<void> _switchToOurCloud() async {
+    if (SyncCoordinator.isExternalActive) {
+      final direction = await SyncHandoffDialog.ask(context);
+      if (direction == null || !mounted) return;
+      if (PocketBaseSyncService.isSignedIn) {
+        setState(() => _busy = true);
+        final error = await SyncCoordinator.switchTo(
+          SyncBackend.ourCloud,
+          direction: direction,
+        );
+        if (!mounted) return;
+        setState(() => _busy = false);
+        if (error != null) {
+          _showSyncError(error);
+        } else {
+          successSnackBar(context.l10n.accountSyncBackendOurCloud);
+        }
+      } else {
+        _pendingHandoffDirection = direction;
+      }
+    }
+    if (mounted) setState(() => _backendTab = SyncBackend.ourCloud);
+  }
+
+  Widget _buildBackendSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AnymeXPills(
+          expandEqually: true,
+          scrollable: false,
+          items: [
+            PillItem(
+              label: context.l10n.accountSyncBackendOurCloud,
+              isSelected: _backendTab == SyncBackend.ourCloud,
+              onTap: () => setState(() => _backendTab = SyncBackend.ourCloud),
+            ),
+            PillItem(
+              label: context.l10n.accountSyncBackendExternal,
+              isSelected: _backendTab == SyncBackend.external,
+              onTap: () => setState(() => _backendTab = SyncBackend.external),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnymeXScaffold(
@@ -856,11 +921,18 @@ class _ProfileSyncPageState extends State<ProfileSyncPage> {
       body: Builder(
         builder: (ctx) => SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(16, AnymeXHeaderScope.of(ctx), 16, 28),
-          child: Obx(() {
-            return PocketBaseSyncService.isSignedIn
-                ? _buildSignedInView(context)
-                : _buildSignedOutView(context);
-          }),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildBackendSelector(),
+              if (_backendTab == SyncBackend.external)
+                ExternalSyncView(onSwitchToOurCloud: _switchToOurCloud)
+              else
+                Obx(() => PocketBaseSyncService.isSignedIn
+                    ? _buildSignedInView(context)
+                    : _buildSignedOutView(context)),
+            ],
+          ),
         ),
       ),
     );

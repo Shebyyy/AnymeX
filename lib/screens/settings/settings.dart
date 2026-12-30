@@ -8,6 +8,7 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/main.dart' show switchAppProfile;
 import 'package:anymex/screens/profile/profile_selection_screen.dart';
 import 'package:anymex/screens/profile/profile_sync_page.dart';
+import 'package:anymex/controllers/sync/sync_coordinator.dart';
 import 'package:anymex/services/pocketbase_sync_service.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -184,11 +185,15 @@ class _SettingsPageState extends State<SettingsPage> {
         Obx(() {
           final active = ProfileService.activeProfile;
           final remember = ProfileService.rememberLastProfileRx.value;
-          final syncSignedIn = PocketBaseSyncService.isSignedIn;
-          final syncSubtitle = syncSignedIn
-              ? context.l10n
-                  .accountSyncSignedInAs(PocketBaseSyncService.displayName)
-              : context.l10n.accountSyncSignedOut;
+          final syncSubtitle = switch (SyncCoordinator.backend) {
+            SyncBackend.ourCloud => context.l10n
+                .accountSyncOurCloudStatus(PocketBaseSyncService.displayName),
+            SyncBackend.external => context.l10n.accountSyncExternalStatus(
+                SyncCoordinator.externalProviderRx.value == 'gist'
+                    ? context.l10n.accountSyncExternalGist
+                    : context.l10n.accountSyncExternalWebdav),
+            SyncBackend.none => context.l10n.accountSyncNotConfigured,
+          };
           return AnymeXSectionBuilder(
             title: context.l10n.profilesTitle,
             children: [

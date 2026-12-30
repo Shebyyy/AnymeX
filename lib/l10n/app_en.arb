@@ -9575,5 +9575,97 @@
         "type": "String"
       }
     }
-  }
+  }  ,
+  "accountSyncBackendOurCloud": "Our Cloud",
+  "accountSyncBackendExternal": "External Storage",
+  "accountSyncBackendSection": "Sync destination",
+  "accountSyncOurCloudSubtitle": "Account-based sync across your devices",
+  "accountSyncExternalSubtitle": "Use your own WebDAV or GitHub Gist",
+  "accountSyncExternalWebdav": "WebDAV",
+  "accountSyncExternalGist": "GitHub Gist",
+  "accountSyncExternalStatus": "External · {provider}",
+  "@accountSyncExternalStatus": {
+    "placeholders": {
+      "provider": { "type": "String" }
+    }
+  },
+  "accountSyncOurCloudStatus": "Our Cloud · {name}",
+  "@accountSyncOurCloudStatus": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "accountSyncNotConfigured": "Not configured",
+  "accountSyncStatusInactive": "Not active",
+  "accountSyncExternalConfigure": "Configure {provider}",
+  "@accountSyncExternalConfigure": {
+    "placeholders": {
+      "provider": { "type": "String" }
+    }
+  },
+  "accountSyncExternalWebdavUrl": "WebDAV URL",
+  "accountSyncExternalUsername": "Username",
+  "accountSyncExternalPassword": "Password or app password",
+  "accountSyncExternalGistToken": "GitHub personal access token",
+  "accountSyncExternalConnect": "Connect",
+  "accountSyncExternalConnected": "Connected",
+  "accountSyncExternalTest": "Test connection",
+  "accountSyncExternalSyncNow": "Sync now",
+  "accountSyncExternalDisconnect": "Disconnect external storage",
+  "accountSyncExternalDisconnectBody": "Saved credentials will be removed and automatic syncing will stop. Your local library stays on this device.",
+  "accountSyncExternalProfileCount": "{count} profile(s)",
+  "@accountSyncExternalProfileCount": {
+    "placeholders": {
+      "count": { "type": "String" }
+    }
+  },
+  "accountSyncExternalLastSync": "Last synced: {time}",
+  "@accountSyncExternalLastSync": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "accountSyncSwitchToExternal": "Use external storage",
+  "accountSyncSwitchToOurCloud": "Use Our Cloud",
+  "accountSyncHandoffTitle": "Switch sync destination?",
+  "accountSyncHandoffBody": "Choose how to reconcile your data before switching. A local backup will be saved first.",
+  "accountSyncHandoffConfirm": "Continue",
+  "accountSyncHandoffKeepLocal": "Keep local (upload)",
+  "accountSyncHandoffUseRemote": "Use remote (merge)",
+  "accountSyncHandoffInProgress": "Switching sync destination...",
+  "syncExternalAuthFailed": "External storage rejected your credentials.",
+  "syncExternalUnreachable": "Could not reach external storage. Check your connection and URL.",
+  "syncExternalNotFound": "Sync file not found on external storage.",
+  "syncExternalLocked": "External storage is locked or read-only.",
+  "syncExternalQuotaExceeded": "External storage is full.",
+  "syncGistRateLimited": "GitHub rate limit reached. Try again later.",
+  "syncHandoffCancelled": "Sync switch cancelled.",
+  "syncSwitchInProgress": "A sync switch is already in progress.",
+  "syncBackupFailed": "Could not save a local backup."  ,
+  "syncExternalConnecting": "Connecting to {provider}...",
+  "@syncExternalConnecting": {
+    "placeholders": { "provider": { "type": "String" } }
+  },
+  "syncExternalConnected": "Connected to {provider}",
+  "@syncExternalConnected": {
+    "placeholders": { "provider": { "type": "String" } }
+  },
+  "syncExternalConnectFailed": "Could not connect to {provider}. Check your credentials.",
+  "@syncExternalConnectFailed": {
+    "placeholders": { "provider": { "type": "String" } }
+  },
+  "syncExternalDisconnected": "Disconnected",
+  "syncExternalDisconnectedToast": "External storage disconnected",
+  "syncExternalNoProvider": "No external storage configured",
+  "syncExternalConfigureFirst": "Configure external storage first",
+  "syncExternalTesting": "Testing connection...",
+  "syncExternalConnectionHealthy": "Connection healthy",
+  "syncExternalConnectionVerified": "Connection verified",
+  "syncExternalConnectionFailed": "Connection failed",
+  "syncExternalSyncing": "Syncing with external storage...",
+  "syncExternalSyncedAt": "Synced at {time}",
+  "@syncExternalSyncedAt": {
+    "placeholders": { "time": { "type": "String" } }
+  },
+  "syncExternalSyncCompleted": "External sync completed"
 }

@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:anymex/controllers/sync/sync_coordinator.dart';
+import 'package:anymex/controllers/sync/sync_coordinator.dart'
+    show SyncBackend, SyncCoordinator, SyncHandoffDirection;
 import 'package:anymex/database/database.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/daily_activity.dart';
@@ -533,6 +534,7 @@ class PocketBaseSyncService {
     required String email,
     required String password,
     required String passwordConfirm,
+    SyncHandoffDirection? handoffDirection,
   }) async {
     try {
       final pb = _ensureClient();
@@ -542,7 +544,11 @@ class PocketBaseSyncService {
         'password': password,
         'passwordConfirm': passwordConfirm,
       });
-      return await signIn(email: email, password: password);
+      return await signIn(
+        email: email,
+        password: password,
+        handoffDirection: handoffDirection,
+      );
     } on ClientException catch (e) {
       return SyncError.fromClientException(e);
     } catch (e) {
@@ -553,6 +559,7 @@ class PocketBaseSyncService {
   static Future<SyncError?> signIn({
     required String email,
     required String password,
+    SyncHandoffDirection? handoffDirection,
   }) async {
     try {
       final pb = _ensureClient();
@@ -561,10 +568,18 @@ class PocketBaseSyncService {
             password,
           );
       _applyAuthRecord(auth.record);
-      await SyncCoordinator.activateOurCloud();
+      lastSyncAtRx.value = null;
+      _pendingSettings.clear();
       lastErrorRx.value = null;
       statusRx.value = SyncConnectionState.synced;
       await _saveState();
+      if (handoffDirection != null) {
+        return await SyncCoordinator.switchTo(
+          SyncBackend.ourCloud,
+          direction: handoffDirection,
+        );
+      }
+      await SyncCoordinator.activateOurCloud();
       await _enqueueAllLocalProfiles();
       await enqueueAllLocalDataForProfile(ProfileService.activeProfileId);
       unawaited(syncNow());
@@ -576,16 +591,29 @@ class PocketBaseSyncService {
     }
   }
 
-  static Future<SyncError?> signInWithToken(String token) async {
+  static Future<SyncError?> signInWithToken(
+    String token, {
+    SyncHandoffDirection? handoffDirection,
+  }) async {
     try {
       final pb = _ensureClient();
       pb.authStore.save(token, null);
       final refreshed = await pb.collection('users').authRefresh();
       _applyAuthRecord(refreshed.record);
-      await SyncCoordinator.activateOurCloud();
+      lastSyncAtRx.value = null;
+      _pendingSettings.clear();
       lastErrorRx.value = null;
       statusRx.value = SyncConnectionState.synced;
       await _saveState();
+      if (handoffDirection != null) {
+        return await SyncCoordinator.switchTo(
+          SyncBackend.ourCloud,
+          direction: handoffDirection,
+        );
+      }
+      await SyncCoordinator.activateOurCloud();
+      await _enqueueAllLocalProfiles();
+      await enqueueAllLocalDataForProfile(ProfileService.activeProfileId);
       unawaited(syncNow());
       return null;
     } on ClientException catch (e) {
@@ -1063,6 +1091,14 @@ class PocketBaseSyncService {
       }
     }
   }
+
+  static Future<void> prepareForHandoff() async {
+    lastSyncAtRx.value = null;
+    _pendingSettings.clear();
+    await _saveState();
+  }
+
+  static Future<void> enqueueAllLocalProfiles() => _enqueueAllLocalProfiles();
 
   static Future<void> _enqueueAllLocalProfiles() async {
     for (final p in ProfileService.profiles) {

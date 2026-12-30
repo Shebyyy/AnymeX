@@ -6,8 +6,12 @@ import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/controllers/sync/cloud/external_profile_manifest.dart';
 import 'package:anymex/controllers/sync/sync_coordinator.dart';
 import 'package:anymex/services/profile_service.dart';
+import 'package:anymex/services/sync_error.dart';
 import 'package:anymex/services/sync_setting_policy.dart';
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/database/database.dart';
+import 'package:anymex/l10n/app_localizations.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/key_value.dart';
@@ -30,7 +34,6 @@ import 'gist_cloud_sync_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-
 const _librarySectionKeys = [
   'anime',
   'manga',
@@ -45,7 +48,9 @@ dynamic _canonicalizeJson(dynamic value) {
   if (value is Map) {
     final sortedKeys = value.keys.toList()
       ..sort((a, b) => a.toString().compareTo(b.toString()));
-    return {for (final k in sortedKeys) k.toString(): _canonicalizeJson(value[k])};
+    return {
+      for (final k in sortedKeys) k.toString(): _canonicalizeJson(value[k])
+    };
   }
   if (value is List) return value.map(_canonicalizeJson).toList();
   return value;
@@ -58,23 +63,22 @@ String _dayKeyOf(dynamic raw) {
 
 List<dynamic> _normalizeSection(
     String key, List<dynamic> list, Set<String> excludedSettingKeys) {
-  String keyOf(dynamic e, List<String> fields) => e is Map
-      ? fields.map((f) => e[f]?.toString() ?? '').join('_')
-      : '';
+  String keyOf(dynamic e, List<String> fields) =>
+      e is Map ? fields.map((f) => e[f]?.toString() ?? '').join('_') : '';
 
   var items = list.map(_canonicalizeJson).toList();
   switch (key) {
     case 'anime':
     case 'manga':
     case 'novel':
-      items.sort((a, b) =>
-          keyOf(a, const ['id']).compareTo(keyOf(b, const ['id'])));
+      items.sort(
+          (a, b) => keyOf(a, const ['id']).compareTo(keyOf(b, const ['id'])));
       break;
     case 'customLists':
       for (final e in items) {
         if (e is Map && e['mediaIds'] is List) {
-          e['mediaIds'] = (e['mediaIds'] as List).map((x) => x.toString()).toList()
-            ..sort();
+          e['mediaIds'] =
+              (e['mediaIds'] as List).map((x) => x.toString()).toList()..sort();
         }
       }
       items.sort((a, b) => keyOf(a, const ['listName', 'mediaTypeIndex'])
@@ -85,21 +89,22 @@ List<dynamic> _normalizeSection(
           .where((e) =>
               e is! Map || !excludedSettingKeys.contains(e['key']?.toString()))
           .toList();
-      items.sort((a, b) =>
-          keyOf(a, const ['key']).compareTo(keyOf(b, const ['key'])));
+      items.sort(
+          (a, b) => keyOf(a, const ['key']).compareTo(keyOf(b, const ['key'])));
       break;
     case 'sourceMappings':
-      items.sort((a, b) =>
-          keyOf(a, const ['key']).compareTo(keyOf(b, const ['key'])));
+      items.sort(
+          (a, b) => keyOf(a, const ['key']).compareTo(keyOf(b, const ['key'])));
       break;
     case 'dailyActivities':
       for (final e in items) {
         if (e is Map) {
           e['date'] = _dayKeyOf(e['date']);
           if (e['activeMediaIds'] is List) {
-            e['activeMediaIds'] =
-                (e['activeMediaIds'] as List).map((x) => x.toString()).toList()
-                  ..sort();
+            e['activeMediaIds'] = (e['activeMediaIds'] as List)
+                .map((x) => x.toString())
+                .toList()
+              ..sort();
           }
         }
       }
@@ -178,6 +183,17 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   Timer? _autoSyncDebounceTimer;
   Timer? _launchSyncTimer;
   DateTime? _lastAutoSyncAt;
+
+  String _msg(String Function(AppLocalizations) resolve) {
+    final ctx = Get.context;
+    return ctx == null ? '' : resolve(ctx.l10n);
+  }
+
+  String _errorMessage(Object e) {
+    final ctx = Get.context;
+    if (ctx == null) return '';
+    return SyncError.fromExternalException(e).message(ctx);
+  }
 
   List<String> get _activeSectionKeys => [
         if (syncLibrary.value) ..._librarySectionKeys,
@@ -272,7 +288,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         final elapsedSinceLast = _lastAutoSyncAt == null
             ? autoSyncDebounceDuration
             : DateTime.now().difference(_lastAutoSyncAt!);
-        if (hasPendingDebounce || elapsedSinceLast >= autoSyncDebounceDuration) {
+        if (hasPendingDebounce ||
+            elapsedSinceLast >= autoSyncDebounceDuration) {
           _autoSyncDebounceTimer?.cancel();
           _autoSyncDebounceTimer = null;
           syncNow(userInitiated: false);
@@ -283,32 +300,21 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
 
   void _loadPreferences() {
     try {
-      selectedProvider.value =
-          CloudSyncKeys.provider.get<String>('gist');
+      selectedProvider.value = CloudSyncKeys.provider.get<String>('gist');
 
-      webdavUrl.value =
-          CloudSyncKeys.webdavUrl.get<String>('');
-      webdavUsername.value =
-          CloudSyncKeys.webdavUsername.get<String>('');
-      webdavPassword.value =
-          CloudSyncKeys.webdavPassword.get<String>('');
+      webdavUrl.value = CloudSyncKeys.webdavUrl.get<String>('');
+      webdavUsername.value = CloudSyncKeys.webdavUsername.get<String>('');
+      webdavPassword.value = CloudSyncKeys.webdavPassword.get<String>('');
 
-      autoSyncOnLaunch.value =
-          CloudSyncKeys.autoSyncOnLaunch.get<bool>(true);
-      autoSyncOnExit.value =
-          CloudSyncKeys.autoSyncOnExit.get<bool>(true);
+      autoSyncOnLaunch.value = CloudSyncKeys.autoSyncOnLaunch.get<bool>(true);
+      autoSyncOnExit.value = CloudSyncKeys.autoSyncOnExit.get<bool>(true);
 
-      syncLibrary.value =
-          CloudSyncKeys.syncLibrary.get<bool>(true);
-      syncHistory.value =
-          CloudSyncKeys.syncHistory.get<bool>(true);
-      syncSettings.value =
-          CloudSyncKeys.syncSettings.get<bool>(true);
-      syncStats.value =
-          CloudSyncKeys.syncStats.get<bool>(false);
+      syncLibrary.value = CloudSyncKeys.syncLibrary.get<bool>(true);
+      syncHistory.value = CloudSyncKeys.syncHistory.get<bool>(true);
+      syncSettings.value = CloudSyncKeys.syncSettings.get<bool>(true);
+      syncStats.value = CloudSyncKeys.syncStats.get<bool>(false);
 
-      final lastTimeStr =
-          CloudSyncKeys.lastSyncTime.get<String>('');
+      final lastTimeStr = CloudSyncKeys.lastSyncTime.get<String>('');
       if (lastTimeStr.isNotEmpty) {
         lastSyncTime.value = DateTime.tryParse(lastTimeStr);
       }
@@ -356,6 +362,38 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     }
   }
 
+  Future<void> uploadAllProfiles() async {
+    final originalId = ProfileService.activeProfileId;
+    try {
+      for (final profile in ProfileService.profiles) {
+        if (profile.id != ProfileService.activeProfileId) {
+          ProfileService.activeProfileIdRx.value = profile.id;
+          await Database().switchProfile(profile.id);
+        }
+        CloudSyncKeys.lastPayloadHash.set('');
+        CloudSyncKeys.lastRemoteVersion.set('');
+        _activeProvider = null;
+        _providerProfileId = null;
+        _ensureProviderForActiveProfile();
+        final provider = _activeProvider;
+        if (provider == null) continue;
+        final payload = await _buildLocalPayload();
+        await provider.uploadData(payload);
+        await provider.uploadManifest(
+          ExternalProfileManifest.fromLocal().toJson(),
+        );
+      }
+    } finally {
+      if (ProfileService.activeProfileId != originalId) {
+        ProfileService.activeProfileIdRx.value = originalId;
+        await Database().switchProfile(originalId);
+      }
+      CloudSyncKeys.lastPayloadHash.set('');
+      CloudSyncKeys.lastRemoteVersion.set('');
+      _loadPreferences();
+    }
+  }
+
   Future<void> _syncManifestIfNeeded() async {
     try {
       _ensureProviderForActiveProfile();
@@ -388,9 +426,10 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  Future<bool> connectGist({String? token}) async {
+  Future<bool> connectGist({String? token, bool activate = true}) async {
     isBusy.value = true;
-    statusMessage.value = 'Connecting to GitHub Gist...';
+    statusMessage.value =
+        _msg((l) => l.syncExternalConnecting(l.accountSyncExternalGist));
 
     if (token != null && token.trim().isNotEmpty) {
       SyncKeys.gistGithubToken.set(token.trim());
@@ -410,16 +449,19 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       CloudSyncKeys.lastRemoteVersion.set('');
       selectedProvider.value = 'gist';
       CloudSyncKeys.provider.set('gist');
-      _activeProvider = tempProvider;
-      _providerProfileId = ProfileService.activeProfileId;
-      isConnected.value = true;
-      await SyncCoordinator.activateExternal();
-      statusMessage.value = 'Connected to GitHub Gist';
-      snackBar('GitHub Gist connected successfully!');
+      if (activate) {
+        _activeProvider = tempProvider;
+        _providerProfileId = ProfileService.activeProfileId;
+        isConnected.value = true;
+        await SyncCoordinator.activateExternal();
+        statusMessage.value =
+            _msg((l) => l.syncExternalConnected(l.accountSyncExternalGist));
+      }
       return true;
     } else {
-      statusMessage.value = 'Failed to connect to GitHub Gist.';
-      errorSnackBar('GitHub Gist connection failed. Check your GitHub login.');
+      statusMessage.value =
+          _msg((l) => l.syncExternalConnectFailed(l.accountSyncExternalGist));
+      errorSnackBar(statusMessage.value);
       return false;
     }
   }
@@ -428,9 +470,11 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     required String url,
     required String username,
     required String password,
+    bool activate = true,
   }) async {
     isBusy.value = true;
-    statusMessage.value = 'Connecting to WebDAV...';
+    statusMessage.value =
+        _msg((l) => l.syncExternalConnecting(l.accountSyncExternalWebdav));
 
     final tempProvider = WebDavProvider(
       serverUrl: url,
@@ -449,10 +493,6 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       webdavUsername.value = username;
       webdavPassword.value = password;
       selectedProvider.value = 'webdav';
-      _activeProvider = tempProvider;
-      _providerProfileId = ProfileService.activeProfileId;
-      isConnected.value = true;
-
       CloudSyncKeys.webdavUrl.set(url);
       CloudSyncKeys.webdavUsername.set(username);
       CloudSyncKeys.webdavPassword.set(password);
@@ -462,14 +502,21 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       _autoSyncDebounceTimer?.cancel();
       _autoSyncDebounceTimer = null;
       _lastAutoSyncAt = null;
-      await SyncCoordinator.activateExternal();
-
-      statusMessage.value = 'Connected successfully';
-      snackBar('WebDAV connected successfully!');
+      if (activate) {
+        _activeProvider = tempProvider;
+        _providerProfileId = ProfileService.activeProfileId;
+        isConnected.value = true;
+        await SyncCoordinator.activateExternal();
+        statusMessage.value = _msg(
+          (l) => l.syncExternalConnected(l.accountSyncExternalWebdav),
+        );
+      }
       return true;
     } else {
-      statusMessage.value = 'Failed to connect. Check URL & credentials.';
-      errorSnackBar('WebDAV connection failed. Please verify credentials.');
+      statusMessage.value = _msg(
+        (l) => l.syncExternalConnectFailed(l.accountSyncExternalWebdav),
+      );
+      errorSnackBar(statusMessage.value);
       return false;
     }
   }
@@ -511,8 +558,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     CloudSyncKeys.provider.set('');
     CloudSyncKeys.lastPayloadHash.set('');
     CloudSyncKeys.lastRemoteVersion.set('');
-    statusMessage.value = 'Disconnected';
-    snackBar('Cloud sync disconnected');
+    statusMessage.value = _msg((l) => l.syncExternalDisconnected);
+    snackBar(_msg((l) => l.syncExternalDisconnectedToast));
   }
 
   Future<bool> testCurrentConnection() async {
@@ -520,22 +567,22 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       _rebuildProvider();
     }
     if (_activeProvider == null) {
-      errorSnackBar('No provider configured');
+      errorSnackBar(_msg((l) => l.syncExternalNoProvider));
       return false;
     }
 
     isBusy.value = true;
-    statusMessage.value = 'Testing connection...';
+    statusMessage.value = _msg((l) => l.syncExternalTesting);
     final success = await _activeProvider!.testConnection();
     isBusy.value = false;
 
     isConnected.value = success;
     if (success) {
-      statusMessage.value = 'Connection healthy';
-      snackBar('Connection verified!');
+      statusMessage.value = _msg((l) => l.syncExternalConnectionHealthy);
+      snackBar(_msg((l) => l.syncExternalConnectionVerified));
     } else {
-      statusMessage.value = 'Connection failed';
-      errorSnackBar('Could not reach cloud storage');
+      statusMessage.value = _msg((l) => l.syncExternalConnectionFailed);
+      errorSnackBar(_msg((l) => l.syncExternalUnreachable));
     }
     return success;
   }
@@ -545,7 +592,9 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     _ensureProviderForActiveProfile();
     if (!isConnected.value || _activeProvider == null) {
       if (_activeProvider == null) {
-        if (userInitiated) errorSnackBar('Configure cloud sync first');
+        if (userInitiated) {
+          errorSnackBar(_msg((l) => l.syncExternalConfigureFirst));
+        }
         return;
       }
     }
@@ -559,7 +608,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       await _syncManifestIfNeeded();
       isBusy.value = true;
       syncStatus.value = CloudSyncStatus.syncing;
-      statusMessage.value = 'Syncing with cloud...';
+      statusMessage.value = _msg((l) => l.syncExternalSyncing);
 
       final provider = _activeProvider!;
       final lastPayloadHash = CloudSyncKeys.lastPayloadHash.get<String>('');
@@ -640,10 +689,9 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         }
       }
 
-      CloudSyncKeys.lastRemoteVersion.set(
-          versionToStore == null
-              ? ''
-              : '$sectionsSig|${ProfileService.activeProfileId}|$versionToStore');
+      CloudSyncKeys.lastRemoteVersion.set(versionToStore == null
+          ? ''
+          : '$sectionsSig|${ProfileService.activeProfileId}|$versionToStore');
 
       final now = DateTime.now();
       _lastAutoSyncAt = now;
@@ -651,10 +699,11 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       CloudSyncKeys.lastSyncTime.set(now.toIso8601String());
 
       syncStatus.value = CloudSyncStatus.success;
-      statusMessage.value = 'Synced at ${_formatTime(now)}';
+      statusMessage.value =
+          _msg((l) => l.syncExternalSyncedAt(_formatTime(now)));
 
       if (userInitiated) {
-        snackBar('Cloud sync completed successfully!');
+        snackBar(_msg((l) => l.syncExternalSyncCompleted));
       }
 
       // Refresh UI controllers only if remote data was merged locally
@@ -664,9 +713,10 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     } catch (e, stack) {
       Logger.e('CloudSync error: $e\n$stack');
       syncStatus.value = CloudSyncStatus.error;
-      statusMessage.value = 'Sync error: $e';
-      if (userInitiated) {
-        errorSnackBar('Sync failed: ${e.toString().split('\n').first}');
+      final message = _errorMessage(e);
+      statusMessage.value = message;
+      if (userInitiated && message.isNotEmpty) {
+        errorSnackBar(message);
       }
     } finally {
       isBusy.value = false;
@@ -675,24 +725,15 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
 
   Future<Map<String, dynamic>> _buildLocalPayload() async {
     final animeList = syncLibrary.value
-        ? await isar.offlineMedias
-            .filter()
-            .mediaTypeIndexEqualTo(1)
-            .findAll()
+        ? await isar.offlineMedias.filter().mediaTypeIndexEqualTo(1).findAll()
         : <OfflineMedia>[];
 
     final mangaList = syncLibrary.value
-        ? await isar.offlineMedias
-            .filter()
-            .mediaTypeIndexEqualTo(0)
-            .findAll()
+        ? await isar.offlineMedias.filter().mediaTypeIndexEqualTo(0).findAll()
         : <OfflineMedia>[];
 
     final novelList = syncLibrary.value
-        ? await isar.offlineMedias
-            .filter()
-            .mediaTypeIndexEqualTo(2)
-            .findAll()
+        ? await isar.offlineMedias.filter().mediaTypeIndexEqualTo(2).findAll()
         : <OfflineMedia>[];
 
     final customLists = syncLibrary.value
@@ -782,7 +823,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         await _mergeMediaList(
           (remoteData['anime'] as List)
               .map((e) => OfflineMedia.fromJson(
-                  (Map<String, dynamic>.from(e as Map))..['mediaTypeIndex'] = 1))
+                  (Map<String, dynamic>.from(e as Map))
+                    ..['mediaTypeIndex'] = 1))
               .toList(),
           1,
           clearedHistory,
@@ -793,7 +835,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         await _mergeMediaList(
           (remoteData['manga'] as List)
               .map((e) => OfflineMedia.fromJson(
-                  (Map<String, dynamic>.from(e as Map))..['mediaTypeIndex'] = 0))
+                  (Map<String, dynamic>.from(e as Map))
+                    ..['mediaTypeIndex'] = 0))
               .toList(),
           0,
           clearedHistory,
@@ -804,7 +847,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         await _mergeMediaList(
           (remoteData['novel'] as List)
               .map((e) => OfflineMedia.fromJson(
-                  (Map<String, dynamic>.from(e as Map))..['mediaTypeIndex'] = 2))
+                  (Map<String, dynamic>.from(e as Map))
+                    ..['mediaTypeIndex'] = 2))
               .toList(),
           2,
           clearedHistory,
@@ -814,7 +858,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       // 4. Merge Custom Lists
       if (remoteData['customLists'] is List && syncLibrary.value) {
         final remoteLists = (remoteData['customLists'] as List)
-            .map((e) => CustomList.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map(
+                (e) => CustomList.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
 
         final localLists = await isar.customLists.where().findAll();
@@ -939,9 +984,9 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
           final mediaId = item['mediaId']?.toString();
           if (mediaId == null || mediaId.isEmpty) continue;
 
-          final remoteLast = DateTime.tryParse(
-                  item['lastInteracted']?.toString() ?? '') ??
-              DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+          final remoteLast =
+              DateTime.tryParse(item['lastInteracted']?.toString() ?? '') ??
+                  DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
           final rTime = (item['totalTimeMinutes'] as num?)?.toInt() ?? 0;
           final rUnits = (item['totalUnitsConsumed'] as num?)?.toInt() ?? 0;
           final rCount = (item['interactionCount'] as num?)?.toInt() ?? 0;
@@ -1023,8 +1068,9 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       final clearedAt = clearedHistory['$mediaTypeIndex:$key'];
       final remoteEpTime = remoteMedia.currentEpisode?.lastWatchedTime ?? 0;
       final remoteChTime = remoteMedia.currentChapter?.lastReadTime ?? 0;
-      final skipRemoteHistory =
-          clearedAt != null && remoteEpTime <= clearedAt && remoteChTime <= clearedAt;
+      final skipRemoteHistory = clearedAt != null &&
+          remoteEpTime <= clearedAt &&
+          remoteChTime <= clearedAt;
 
       if (!localMap.containsKey(key)) {
         if (skipRemoteHistory) continue;
@@ -1045,8 +1091,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
 
         if (!skipRemoteHistory && remoteMedia.currentChapter != null) {
           final remoteChapterTime = remoteChTime;
-          final localChapterTime =
-              local.currentChapter?.lastReadTime ?? 0;
+          final localChapterTime = local.currentChapter?.lastReadTime ?? 0;
 
           if (remoteChapterTime > localChapterTime) {
             local.currentChapter = remoteMedia.currentChapter;
@@ -1106,10 +1151,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
               .where((c) => !existingReadNumbers.contains(c.number))
               .toList();
           if (newRead.isNotEmpty) {
-            local.readChapters = [
-              ...(local.readChapters ?? []),
-              ...newRead
-            ];
+            local.readChapters = [...(local.readChapters ?? []), ...newRead];
             modified = true;
           }
         }

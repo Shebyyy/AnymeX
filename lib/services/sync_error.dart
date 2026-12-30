@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:pocketbase/pocketbase.dart';
 
 enum SyncErrorKind {
@@ -19,6 +20,16 @@ enum SyncErrorKind {
   invalidServerUrl,
   qrCodeNotFound,
   requestFailed,
+  externalAuthFailed,
+  externalNotConfigured,
+  externalUnreachable,
+  externalNotFound,
+  externalLocked,
+  externalQuotaExceeded,
+  gistRateLimited,
+  handoffCancelled,
+  switchInProgress,
+  backupFailed,
 }
 
 class SyncError {
@@ -45,6 +56,16 @@ class SyncError {
       SyncErrorKind.invalidServerUrl => l.syncInvalidServerUrl,
       SyncErrorKind.qrCodeNotFound => l.syncQrCodeNotFound,
       SyncErrorKind.requestFailed => l.syncRequestFailed,
+      SyncErrorKind.externalAuthFailed => l.syncExternalAuthFailed,
+      SyncErrorKind.externalNotConfigured => l.syncExternalConfigureFirst,
+      SyncErrorKind.externalUnreachable => l.syncExternalUnreachable,
+      SyncErrorKind.externalNotFound => l.syncExternalNotFound,
+      SyncErrorKind.externalLocked => l.syncExternalLocked,
+      SyncErrorKind.externalQuotaExceeded => l.syncExternalQuotaExceeded,
+      SyncErrorKind.gistRateLimited => l.syncGistRateLimited,
+      SyncErrorKind.handoffCancelled => l.syncHandoffCancelled,
+      SyncErrorKind.switchInProgress => l.syncSwitchInProgress,
+      SyncErrorKind.backupFailed => l.syncBackupFailed,
     };
   }
 
@@ -55,6 +76,61 @@ class SyncError {
         e is HandshakeException ||
         e is HttpException) {
       return const SyncError(SyncErrorKind.serverUnreachable);
+    }
+    return const SyncError(SyncErrorKind.requestFailed);
+  }
+
+  static SyncError fromWebDavStatus(int status, [String? body]) {
+    final lower = body?.toLowerCase() ?? '';
+    if (status == 401 || status == 403) {
+      return const SyncError(SyncErrorKind.externalAuthFailed);
+    }
+    if (status == 404) return const SyncError(SyncErrorKind.externalNotFound);
+    if (status == 423) return const SyncError(SyncErrorKind.externalLocked);
+    if (status == 507) {
+      return const SyncError(SyncErrorKind.externalQuotaExceeded);
+    }
+    if (status == 429) return const SyncError(SyncErrorKind.gistRateLimited);
+    if (lower.contains('quota') || lower.contains('insufficient storage')) {
+      return const SyncError(SyncErrorKind.externalQuotaExceeded);
+    }
+    if (status >= 500) {
+      return const SyncError(SyncErrorKind.externalUnreachable);
+    }
+    return const SyncError(SyncErrorKind.requestFailed);
+  }
+
+  static SyncError fromExternalException(Object e) {
+    if (e is SyncError) return e;
+    final raw = e.toString().toLowerCase();
+    if (raw.contains('rate limit')) {
+      return const SyncError(SyncErrorKind.gistRateLimited);
+    }
+    if (e is http.ClientException) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('401') || msg.contains('403')) {
+        return const SyncError(SyncErrorKind.externalAuthFailed);
+      }
+      if (msg.contains('404')) {
+        return const SyncError(SyncErrorKind.externalNotFound);
+      }
+      if (msg.contains('423')) {
+        return const SyncError(SyncErrorKind.externalLocked);
+      }
+      if (msg.contains('507') || msg.contains('quota')) {
+        return const SyncError(SyncErrorKind.externalQuotaExceeded);
+      }
+      if (msg.contains('429')) {
+        return const SyncError(SyncErrorKind.gistRateLimited);
+      }
+      return const SyncError(SyncErrorKind.externalUnreachable);
+    }
+    if (e is ClientException) return fromClientException(e);
+    if (e is SocketException ||
+        e is TimeoutException ||
+        e is HandshakeException ||
+        e is HttpException) {
+      return const SyncError(SyncErrorKind.externalUnreachable);
     }
     return const SyncError(SyncErrorKind.requestFailed);
   }

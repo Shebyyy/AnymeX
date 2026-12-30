@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:anymex/services/sync_error.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:http/http.dart' as http;
 import 'cloud_sync_provider.dart';
@@ -132,9 +133,7 @@ class WebDavProvider implements CloudSyncProvider {
     if (response.statusCode != 200 &&
         response.statusCode != 201 &&
         response.statusCode != 204) {
-      throw Exception(
-        'WebDAV upload failed with status ${response.statusCode}: ${response.body}',
-      );
+      throw SyncError.fromWebDavStatus(response.statusCode, response.body);
     }
   }
 
@@ -151,9 +150,7 @@ class WebDavProvider implements CloudSyncProvider {
     }
 
     if (response.statusCode != 200) {
-      throw Exception(
-        'WebDAV download failed with status ${response.statusCode}',
-      );
+      throw SyncError.fromWebDavStatus(response.statusCode);
     }
 
     return response.bodyBytes;

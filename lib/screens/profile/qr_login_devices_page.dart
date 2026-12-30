@@ -1,4 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/controllers/sync/sync_coordinator.dart';
+import 'package:anymex/screens/profile/sync_handoff_dialog.dart';
 import 'package:anymex/services/pocketbase_sync_service.dart';
 import 'package:anymex/services/sync_error.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -67,7 +69,16 @@ class _QrLoginDevicesPageState extends State<QrLoginDevicesPage> {
     if (code != null) {
       final err =
           await PocketBaseSyncService.watchQrLoginCode(code, (token) async {
-        final authErr = await PocketBaseSyncService.signInWithToken(token);
+        SyncHandoffDirection? handoff;
+        if (SyncCoordinator.isExternalActive) {
+          if (!mounted) return;
+          handoff = await SyncHandoffDialog.ask(context);
+          if (handoff == null || !mounted) return;
+        }
+        final authErr = await PocketBaseSyncService.signInWithToken(
+          token,
+          handoffDirection: handoff,
+        );
         if (!mounted) return;
         if (authErr != null) {
           errorSnackBar(authErr.message(context));

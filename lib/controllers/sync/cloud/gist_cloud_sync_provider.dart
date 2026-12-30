@@ -1,5 +1,6 @@
 import 'package:anymex/controllers/sync/gist_sync_service.dart';
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/services/sync_error.dart';
 import 'package:anymex/utils/logger.dart';
 import 'cloud_sync_provider.dart';
 
@@ -110,7 +111,9 @@ class GistCloudSyncProvider implements CloudSyncProvider {
   @override
   Future<void> uploadData(Map<String, dynamic> data) async {
     _ensureToken();
-    if (!_service.isReady) throw StateError('GitHub token not set');
+    if (!_service.isReady) {
+      throw const SyncError(SyncErrorKind.externalAuthFailed);
+    }
 
     final raw = await _service.downloadRaw();
     final progressMap = _extractProgress(raw);
