@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:anymex/services/background/anilist_background_sync.dart';
-import 'package:anymex/services/pocketbase_sync_service.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/screens/profile/profile_selection_screen.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
@@ -35,6 +34,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
+import 'package:anymex/controllers/sync/sync_coordinator.dart';
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/controllers/ui/greeting.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -225,8 +225,8 @@ void main(List<String> args) async {
 
     await safeCall(() => ProfileService.load(),
         errorMessage: 'Failed to load local profiles');
-    await safeCall(() => PocketBaseSyncService.init(),
-        errorMessage: 'Failed to initialize PocketBase sync');
+    await safeCall(() => SyncCoordinator.init(),
+        errorMessage: 'Failed to initialize sync coordinator');
     await safeCall(() => Database().init(profileId: ProfileService.activeProfileId),
         errorMessage: 'CRITICAL: Database initialization failed');
     await safeCall(() => migrateNovelReaderKeys(),
@@ -334,6 +334,7 @@ Future<void> switchAppProfile(int targetProfileId) async {
     Get.put<ExtensionManager>(existingExtManager, permanent: true);
   }
   await Database().switchProfile(targetProfileId);
+  await SyncCoordinator.onProfileSwitched(targetProfileId);
   if (!Get.isRegistered<ExtensionManager>()) {
     Get.put<ExtensionManager>(ExtensionManager(), permanent: true);
   }

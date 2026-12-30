@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
-import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
+import 'package:anymex/controllers/sync/sync_coordinator.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
@@ -964,14 +964,7 @@ class NovelReaderController extends GetxController {
       isCompleted: shouldRemove,
     );
 
-    final cloudSync = Get.isRegistered<CloudSyncController>()
-        ? Get.find<CloudSyncController>()
-        : null;
-    if (cloudSync != null &&
-        cloudSync.isConnected.value &&
-        cloudSync.autoSyncOnExit.value) {
-      cloudSync.scheduleAutoSync();
-    }
+    unawaited(SyncCoordinator.scheduleAutoSync());
   }
 
   bool _hasFinishedCurrentMedia() {

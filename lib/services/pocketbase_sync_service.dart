@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:anymex/controllers/sync/sync_coordinator.dart';
 import 'package:anymex/database/database.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/daily_activity.dart';
@@ -279,6 +280,7 @@ class PocketBaseSyncService {
   static Timer? _retryTimer;
   static int _retryAttempt = 0;
   static bool _initialized = false;
+  static bool _listenerAttached = false;
   static bool _isSyncing = false;
   static bool _subscribed = false;
 
@@ -327,8 +329,17 @@ class PocketBaseSyncService {
     _initialized = true;
     await _loadState();
     await _loadOutbox();
+  }
+
+  static void attachSettingsListener() {
+    if (_listenerAttached || !SyncCoordinator.isOurCloudActive) return;
+    _listenerAttached = true;
     KvHelper.onChanged = (key, encoded) {
-      if (!isSignedIn || !autoSyncRx.value) return;
+      if (!SyncCoordinator.isOurCloudActive ||
+          !isSignedIn ||
+          !autoSyncRx.value) {
+        return;
+      }
       final profile = ProfileService.activeProfile;
       if (!profile.syncSettingsEnabled) return;
       if (!SyncConflictResolver.shouldSyncSettingKey(
@@ -350,7 +361,11 @@ class PocketBaseSyncService {
   }
 
   static Future<void> _flushPendingSettings() async {
-    if (!isSignedIn || _pendingSettings.isEmpty) return;
+    if (!SyncCoordinator.isOurCloudActive ||
+        !isSignedIn ||
+        _pendingSettings.isEmpty) {
+      return;
+    }
     final profileId = ProfileService.activeProfileId;
     final batch = Map<String, String?>.from(_pendingSettings);
     _pendingSettings.clear();
@@ -588,6 +603,7 @@ class PocketBaseSyncService {
             password,
           );
       _applyAuthRecord(auth.record);
+      await SyncCoordinator.activateOurCloud();
       lastErrorRx.value = null;
       statusRx.value = SyncConnectionState.synced;
       await _saveState();
@@ -608,6 +624,7 @@ class PocketBaseSyncService {
       pb.authStore.save(token, null);
       final refreshed = await pb.collection('users').authRefresh();
       _applyAuthRecord(refreshed.record);
+      await SyncCoordinator.activateOurCloud();
       lastErrorRx.value = null;
       statusRx.value = SyncConnectionState.synced;
       await _saveState();
@@ -725,6 +742,9 @@ class PocketBaseSyncService {
     statusRx.value = SyncConnectionState.signedOut;
     await _saveState();
     await _saveOutbox();
+    if (SyncCoordinator.isOurCloudActive) {
+      await SyncCoordinator.deactivateAll();
+    }
   }
 
   static Future<void> registerCurrentDevice() async {
@@ -1096,6 +1116,7 @@ class PocketBaseSyncService {
     SyncOutboxEntry entry, {
     bool triggerSync = true,
   }) async {
+    if (!SyncCoordinator.isOurCloudActive) return;
     final merged = SyncConflictResolver.coalesceOutbox(_outbox, entry);
     _outbox
       ..clear()
@@ -1108,7 +1129,7 @@ class PocketBaseSyncService {
   }
 
   static Future<void> syncNow() async {
-    if (!isSignedIn || _isSyncing) return;
+    if (!SyncCoordinator.isOurCloudActive || !isSignedIn || _isSyncing) return;
     _isSyncing = true;
     statusRx.value = SyncConnectionState.syncing;
     try {
@@ -1492,7 +1513,7 @@ class PocketBaseSyncService {
   }
 
   static Future<void> _ensureRealtimeSubscribed() async {
-    if (_subscribed || !isSignedIn) return;
+    if (_subscribed || !isSignedIn || !SyncCoordinator.isOurCloudActive) return;
     final pb = _ensureClient();
     _subscribed = true;
 
@@ -1627,7 +1648,9 @@ class PocketBaseSyncService {
     final delay = Duration(seconds: _backoffSeconds[idx]);
     _retryAttempt++;
     _retryTimer = Timer(delay, () {
-      if (isSignedIn) unawaited(syncNow());
+      if (isSignedIn && SyncCoordinator.isOurCloudActive) {
+        unawaited(syncNow());
+      }
     });
   }
 }

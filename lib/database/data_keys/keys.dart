@@ -226,6 +226,7 @@ enum LocalSourceKeys {
 enum ServiceKeys { serviceType }
 
 enum SyncKeys {
+  activeBackend,
   gistGithubToken,
   gistGithubUsername,
   gistAutoDeleteCompleted,

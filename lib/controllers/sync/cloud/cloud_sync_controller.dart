@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
+import 'package:anymex/controllers/sync/sync_coordinator.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -215,6 +216,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     // Auto-sync on launch in background without blocking app startup
     _launchSyncTimer = Timer(const Duration(seconds: 3), () {
       if (!isClosed &&
+          SyncCoordinator.isExternalActive &&
           isConnected.value &&
           autoSyncOnLaunch.value &&
           !isBusy.value) {
@@ -234,11 +236,16 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   /// Debounces frequent automatic sync triggers (e.g. closing players/readers)
   /// into a single sync after [delay], unless flushed earlier on app pause/exit.
   void scheduleAutoSync({Duration delay = autoSyncDebounceDuration}) {
-    if (!isConnected.value || !autoSyncOnExit.value) return;
+    if (!SyncCoordinator.isExternalActive ||
+        !isConnected.value ||
+        !autoSyncOnExit.value) {
+      return;
+    }
     _autoSyncDebounceTimer?.cancel();
     _autoSyncDebounceTimer = Timer(delay, () {
       _autoSyncDebounceTimer = null;
       if (!isClosed &&
+          SyncCoordinator.isExternalActive &&
           isConnected.value &&
           autoSyncOnExit.value &&
           !isBusy.value) {
@@ -251,7 +258,10 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      if (isConnected.value && autoSyncOnExit.value && !isBusy.value) {
+      if (SyncCoordinator.isExternalActive &&
+          isConnected.value &&
+          autoSyncOnExit.value &&
+          !isBusy.value) {
         final hasPendingDebounce = _autoSyncDebounceTimer?.isActive ?? false;
         final elapsedSinceLast = _lastAutoSyncAt == null
             ? autoSyncDebounceDuration
@@ -350,6 +360,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       CloudSyncKeys.provider.set('gist');
       _activeProvider = tempProvider;
       isConnected.value = true;
+      await SyncCoordinator.activateExternal();
       statusMessage.value = 'Connected to GitHub Gist';
       snackBar('GitHub Gist connected successfully!');
       return true;
@@ -394,6 +405,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       _autoSyncDebounceTimer?.cancel();
       _autoSyncDebounceTimer = null;
       _lastAutoSyncAt = null;
+      await SyncCoordinator.activateExternal();
 
       statusMessage.value = 'Connected successfully';
       snackBar('WebDAV connected successfully!');
@@ -405,7 +417,12 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  Future<void> disconnect() async {
+  void activateConfiguredProvider() {
+    _rebuildProvider();
+    isConnected.value = _activeProvider != null;
+  }
+
+  void deactivate() {
     _launchSyncTimer?.cancel();
     _launchSyncTimer = null;
     _autoSyncDebounceTimer?.cancel();
@@ -413,6 +430,11 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     _lastAutoSyncAt = null;
     _activeProvider = null;
     isConnected.value = false;
+  }
+
+  Future<void> disconnect() async {
+    await SyncCoordinator.deactivateAll();
+    deactivate();
     if (selectedProvider.value == 'webdav') {
       webdavUrl.value = '';
       webdavUsername.value = '';
@@ -461,6 +483,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> syncNow({bool userInitiated = true}) async {
+    if (!SyncCoordinator.isExternalActive) return;
     if (!isConnected.value || _activeProvider == null) {
       _rebuildProvider();
       if (_activeProvider == null) {
