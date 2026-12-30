@@ -336,11 +336,31 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
           const SizedBox(height: 16),
           TextField(
             controller: _nameController,
+            style: TextStyle(color: colors.onSurface, fontSize: 14),
             decoration: InputDecoration(
               hintText: context.l10n.profileName,
-              prefixIcon: const Icon(Icons.person_rounded),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              hintStyle: TextStyle(
+                color: colors.onSurfaceVariant.opaque(0.5),
+                fontSize: 13,
+              ),
+              prefixIcon: Icon(Icons.person_rounded,
+                  size: 20, color: colors.onSurfaceVariant),
+              filled: true,
+              fillColor: colors.surfaceContainerHighest.opaque(0.3),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colors.outline.opaque(0.2)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colors.outline.opaque(0.2)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colors.primary, width: 1.5),
+              ),
             ),
           ),
           const SizedBox(height: 16),
