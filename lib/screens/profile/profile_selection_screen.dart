@@ -299,7 +299,16 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                   _actionButton(
                     icon: Icons.cloud_sync_rounded,
                     label: context.l10n.accountSyncTitle,
-                    onTap: () => navigate(() => const ProfileSyncPage()),
+                    onTap: () async {
+                      await navigate(() => const ProfileSyncPage());
+                      if (!mounted) return;
+                      setState(() {});
+                      if (widget.isOnboarding &&
+                          ProfileService.onboardingCompleted) {
+                        final active = ProfileService.activeProfile;
+                        await widget.onProfileSelected(active);
+                      }
+                    },
                   ),
                 ],
               ),
@@ -450,7 +459,10 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
               _actionButton(
                 icon: Icons.cloud_sync_rounded,
                 label: context.l10n.accountSyncTitle,
-                onTap: () => navigate(() => const ProfileSyncPage()),
+                onTap: () async {
+                  await navigate(() => const ProfileSyncPage());
+                  if (mounted) setState(() {});
+                },
               ),
               const Spacer(flex: 2),
             ],

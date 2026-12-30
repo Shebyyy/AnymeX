@@ -167,12 +167,14 @@ void initDeepLinkListener(List<String> args) async {
     final initialUri = await appLinks.getInitialLink();
     if (initialUri != null) Deeplink.handleDeepLink(initialUri);
   } catch (err) {
-    errorSnackBar(Get.context!.l10n.errorGettingInitialDeepLink(err.toString()));
+    errorSnackBar(
+        Get.context!.l10n.errorGettingInitialDeepLink(err.toString()));
   }
 
   appLinks.uriLinkStream.listen(
     (uri) => Deeplink.handleDeepLink(uri),
-    onError: (err) => errorSnackBar(Get.context!.l10n.errorOpeningLink(err.toString())),
+    onError: (err) =>
+        errorSnackBar(Get.context!.l10n.errorOpeningLink(err.toString())),
   );
 }
 
@@ -227,7 +229,8 @@ void main(List<String> args) async {
         errorMessage: 'Failed to load local profiles');
     await safeCall(() => SyncCoordinator.init(),
         errorMessage: 'Failed to initialize sync coordinator');
-    await safeCall(() => Database().init(profileId: ProfileService.activeProfileId),
+    await safeCall(
+        () => Database().init(profileId: ProfileService.activeProfileId),
         errorMessage: 'CRITICAL: Database initialization failed');
     await safeCall(() => migrateNovelReaderKeys(),
         errorMessage: 'Failed to migrate novel reader settings');
@@ -290,7 +293,8 @@ void main(List<String> args) async {
                 const SizedBox(height: 12),
                 Text(
                   Get.context?.l10n.errorGeneric ?? 'Something went wrong',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
@@ -352,12 +356,16 @@ void _initializeGetxController() {
     }
   }
 
-  register('ThemeController', () => Get.put(ThemeController(), permanent: true));
+  register(
+      'ThemeController', () => Get.put(ThemeController(), permanent: true));
   register('Settings', () => Get.put(Settings()));
   register('LocaleController', () => Get.put(LocaleController()));
-  register('OfflineStorageController', () => Get.put(OfflineStorageController()));
-  register('LocalLibraryController', () => Get.put(LocalLibraryController(), permanent: true));
-  register('SectionRegistry', () => Get.put(SectionRegistry(), permanent: true));
+  register(
+      'OfflineStorageController', () => Get.put(OfflineStorageController()));
+  register('LocalLibraryController',
+      () => Get.put(LocalLibraryController(), permanent: true));
+  register(
+      'SectionRegistry', () => Get.put(SectionRegistry(), permanent: true));
   register('AnilistAuth', () => Get.put(AnilistAuth()));
   register('CommunityService', () => Get.put(CommunityService()));
   register('AnilistData', () => Get.put(AnilistData()));
@@ -379,18 +387,28 @@ void _initializeGetxController() {
   register('GreetingController', () => Get.put(GreetingController()));
   register('CommentumService', () => Get.put(CommentumService()));
   register('CommentPreloader', () => Get.put(CommentPreloader()));
-  register('WatchiumService', () => Get.put(WatchiumService(), permanent: true));
-  register('GistSyncController', () => Get.put(GistSyncController(), permanent: true));
-  register('CloudSyncController', () => Get.put(CloudSyncController(), permanent: true));
-  register('DownloadController', () => Get.put(DownloadController(), permanent: true));
-  register('NotificationService', () => Get.put(NotificationService(), permanent: true));
-  register('AnilistNotificationService', () => Get.put(AnilistNotificationService(), permanent: true));
-  register('NotificationController', () => Get.put(NotificationController(), permanent: true));
+  register(
+      'WatchiumService', () => Get.put(WatchiumService(), permanent: true));
+  register('GistSyncController',
+      () => Get.put(GistSyncController(), permanent: true));
+  register('CloudSyncController',
+      () => Get.put(CloudSyncController(), permanent: true));
+  register('DownloadController',
+      () => Get.put(DownloadController(), permanent: true));
+  register('NotificationService',
+      () => Get.put(NotificationService(), permanent: true));
+  register('AnilistNotificationService',
+      () => Get.put(AnilistNotificationService(), permanent: true));
+  register('NotificationController',
+      () => Get.put(NotificationController(), permanent: true));
   register('StatsTracker', () => Get.put(StatsTracker()));
-  register('ShortcutService', () => Get.put(ShortcutService(), permanent: true));
+  register(
+      'ShortcutService', () => Get.put(ShortcutService(), permanent: true));
   register('CacheController', () => Get.lazyPut(() => CacheController()));
-  register('MediaModeController', () => Get.lazyPut(() => MediaModeController()));
-  register('DownloadSearchController', () => Get.lazyPut(() => DownloadSearchController()));
+  register(
+      'MediaModeController', () => Get.lazyPut(() => MediaModeController()));
+  register('DownloadSearchController',
+      () => Get.lazyPut(() => DownloadSearchController()));
 
   unawaited(
     safeCall(
@@ -535,27 +553,31 @@ class _MainAppState extends State<MainApp> {
           darkTheme: themeCtrl.darkTheme,
           themeMode: themeCtrl.themeMode,
           home: _showMainApp
-              ? (!ProfileService.onboardingCompleted ||
-                      (ProfileService.hasMultipleProfiles &&
-                          !ProfileService.rememberLastProfile &&
-                          !_profileGatePassed) ||
-                      (ProfileService.activeProfile.hasPin &&
-                          !_profileGatePassed)
-                  ? ProfileSelectionScreen(
-                      isOnboarding: !ProfileService.onboardingCompleted,
-                      onProfileSelected: (profile) async {
-                        if (!ProfileService.onboardingCompleted) {
-                          await ProfileService.completeOnboarding();
-                        }
-                        if (profile.id != ProfileService.activeProfileId) {
-                          await switchAppProfile(profile.id);
-                        }
-                        if (mounted) {
-                          setState(() => _profileGatePassed = true);
-                        }
-                      },
-                    )
-                  : const FilterScreen())
+              ? Obx(() {
+                  final onboardingDone =
+                      ProfileService.onboardingCompletedRx.value;
+                  final hasMultiple = ProfileService.hasMultipleProfiles;
+                  final rememberLast = ProfileService.rememberLastProfile;
+                  final activeHasPin = ProfileService.activeProfile.hasPin;
+                  final needsGate = !onboardingDone ||
+                      (hasMultiple && !rememberLast && !_profileGatePassed) ||
+                      (activeHasPin && !_profileGatePassed);
+                  if (!needsGate) return const FilterScreen();
+                  return ProfileSelectionScreen(
+                    isOnboarding: !onboardingDone,
+                    onProfileSelected: (profile) async {
+                      if (!ProfileService.onboardingCompleted) {
+                        await ProfileService.completeOnboarding();
+                      }
+                      if (profile.id != ProfileService.activeProfileId) {
+                        await switchAppProfile(profile.id);
+                      }
+                      if (mounted) {
+                        setState(() => _profileGatePassed = true);
+                      }
+                    },
+                  );
+                })
               : (kDebugMode
                   ? GestureDetector(
                       behavior: HitTestBehavior.opaque,
@@ -786,7 +808,8 @@ class _FilterScreenState extends State<FilterScreen> {
         KvHelper.get<String>('last_seen_app_version', defaultVal: '');
     if (lastSeen.isNotEmpty && lastSeen != current) {
       if (context.mounted) {
-        snackBar(Get.context!.l10n.updatedToV(current.toString()), title: Get.context!.l10n.whatSNew);
+        snackBar(Get.context!.l10n.updatedToV(current.toString()),
+            title: Get.context!.l10n.whatSNew);
       }
     }
     KvHelper.set('last_seen_app_version', current);
@@ -1107,8 +1130,9 @@ class _FilterScreenState extends State<FilterScreen> {
             Get.find<LocaleController>().currentLocale.value;
             final mediaModeController = Get.put(MediaModeController());
             final _ = mediaModeController.rxMode.value;
-            final isSimkl = authService.serviceType.value == ServicesType.simkl ||
-                authService.serviceType.value == ServicesType.trakt;
+            final isSimkl =
+                authService.serviceType.value == ServicesType.simkl ||
+                    authService.serviceType.value == ServicesType.trakt;
             final navTabs = _getNavTabs(authService, settings);
             final navRailWidth = settings.navBarStyle >= 2 ? 132.0 : 120.0;
             final validIndex = _selectedIndex.clamp(0, navTabs.length);

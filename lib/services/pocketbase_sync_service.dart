@@ -1127,14 +1127,17 @@ class PocketBaseSyncService {
     }
   }
 
-
   static Future<void> _initialSyncAfterSignIn() async {
     await syncNow();
     if (!isSignedIn) return;
+    if (!ProfileService.onboardingCompleted) {
+      await ProfileService.completeOnboarding();
+    }
     await _enqueueAllLocalProfiles();
     await enqueueAllLocalDataForProfile(ProfileService.activeProfileId);
     await syncNow();
   }
+
   static Future<void> prepareForHandoff() async {
     lastSyncAtRx.value = null;
     _pendingSettings.clear();

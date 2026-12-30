@@ -108,9 +108,8 @@ class ProfileService {
 
       profiles.assignAll(list);
       final savedActive = (map['activeProfileId'] as num?)?.toInt() ?? 1;
-      activeProfileIdRx.value = list.any((p) => p.id == savedActive)
-          ? savedActive
-          : list.first.id;
+      activeProfileIdRx.value =
+          list.any((p) => p.id == savedActive) ? savedActive : list.first.id;
       rememberLastProfileRx.value =
           (map['rememberLastProfile'] as bool?) ?? false;
       onboardingCompletedRx.value =
@@ -152,6 +151,18 @@ class ProfileService {
   }
 
   static Future<void> completeOnboarding() async {
+    if (onboardingCompletedRx.value) return;
+    onboardingCompletedRx.value = true;
+    await _persist();
+  }
+
+  static bool get isFreshLocalProfileState {
+    return !onboardingCompletedRx.value &&
+        profiles.length == 1 &&
+        profiles.first.id == 1;
+  }
+
+  static Future<void> markOnboardingCompleteForRestore() async {
     if (onboardingCompletedRx.value) return;
     onboardingCompletedRx.value = true;
     await _persist();
@@ -247,8 +258,8 @@ class ProfileService {
       name: name.trim().isNotEmpty ? name.trim() : profiles[idx].name,
       avatarColorHex: avatarColorHex,
       avatarUrl: avatarUrl?.trim(),
-      clearAvatarUrl: clearAvatarUrl ||
-          (avatarUrl != null && avatarUrl.trim().isEmpty),
+      clearAvatarUrl:
+          clearAvatarUrl || (avatarUrl != null && avatarUrl.trim().isEmpty),
       localAvatarPath: localAvatarPath,
       clearLocalAvatarPath: clearLocalAvatarPath,
     );
@@ -299,6 +310,7 @@ class ProfileService {
   }
 
   static Future<void> upsertFromSync(UserProfile profile) async {
+    final wasFresh = isFreshLocalProfileState;
     final idx = profiles.indexWhere((p) => p.id == profile.id);
     if (idx == -1) {
       profiles.add(profile);
@@ -314,6 +326,9 @@ class ProfileService {
         syncStatsEnabled: existing.syncStatsEnabled,
       );
       profiles.refresh();
+    }
+    if (wasFresh && !onboardingCompletedRx.value) {
+      onboardingCompletedRx.value = true;
     }
     await _persist();
   }

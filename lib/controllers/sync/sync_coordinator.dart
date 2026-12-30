@@ -56,6 +56,7 @@ class SyncCoordinator {
     await _deactivateExternal();
     backendRx.value = SyncBackend.ourCloud;
     SyncKeys.activeBackend.set('ourCloud');
+    PocketBaseSyncService.attachSettingsListener();
   }
 
   static Future<void> activateExternal() async {
@@ -153,14 +154,12 @@ class SyncCoordinator {
         await PocketBaseSyncService.enqueueAllLocalDataForProfile(
           ProfileService.activeProfileId,
         );
-      }
-      await PocketBaseSyncService.syncNow();
-      if (direction == SyncHandoffDirection.useRemote) {
-        await PocketBaseSyncService.enqueueAllLocalProfiles();
-        await PocketBaseSyncService.enqueueAllLocalDataForProfile(
-          ProfileService.activeProfileId,
-        );
         await PocketBaseSyncService.syncNow();
+      } else {
+        await PocketBaseSyncService.syncNow();
+      }
+      if (!ProfileService.onboardingCompleted) {
+        await ProfileService.completeOnboarding();
       }
       return null;
     } catch (e) {
