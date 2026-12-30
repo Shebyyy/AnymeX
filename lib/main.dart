@@ -326,8 +326,8 @@ void main(List<String> args) async {
 
 Future<void> switchAppProfile(int targetProfileId) async {
   await ProfileService.setActiveProfile(targetProfileId);
-  await Database().switchProfile(targetProfileId);
   await Get.deleteAll(force: true);
+  await Database().switchProfile(targetProfileId);
   _initializeGetxController();
   Get.offAll(() => const FilterScreen());
 }
