@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:anymex/services/background/anilist_background_sync.dart';
+import 'package:anymex/services/profile_service.dart';
+import 'package:anymex/screens/profile/profile_selection_screen.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:rhttp/rhttp.dart';
@@ -220,7 +222,9 @@ void main(List<String> args) async {
       }, errorMessage: 'Failed to register protocol handlers');
     }
 
-    await safeCall(() => Database().init(),
+    await safeCall(() => ProfileService.load(),
+        errorMessage: 'Failed to load local profiles');
+    await safeCall(() => Database().init(profileId: ProfileService.activeProfileId),
         errorMessage: 'CRITICAL: Database initialization failed');
     await safeCall(() => migrateNovelReaderKeys(),
         errorMessage: 'Failed to migrate novel reader settings');
@@ -317,6 +321,14 @@ void main(List<String> args) async {
   ));
 }
 
+Future<void> switchAppProfile(int targetProfileId) async {
+  await ProfileService.setActiveProfile(targetProfileId);
+  await Database().switchProfile(targetProfileId);
+  await Get.deleteAll(force: true);
+  _initializeGetxController();
+  Get.offAll(() => const FilterScreen());
+}
+
 void _initializeGetxController() {
   void register(String name, dynamic Function() fn) {
     try {
@@ -384,6 +396,7 @@ class MainApp extends StatefulWidget {
 
 class _MainAppState extends State<MainApp> {
   bool _showMainApp = false;
+  bool _profileGatePassed = false;
   bool _isFullScreen = false;
 
   late FocusNode focusNode;
@@ -509,7 +522,22 @@ class _MainAppState extends State<MainApp> {
           darkTheme: themeCtrl.darkTheme,
           themeMode: themeCtrl.themeMode,
           home: _showMainApp
-              ? const FilterScreen()
+              ? ((ProfileService.hasMultipleProfiles &&
+                          !ProfileService.rememberLastProfile &&
+                          !_profileGatePassed) ||
+                      (ProfileService.activeProfile.hasPin &&
+                          !_profileGatePassed)
+                  ? ProfileSelectionScreen(
+                      onProfileSelected: (profile) async {
+                        if (profile.id != ProfileService.activeProfileId) {
+                          await switchAppProfile(profile.id);
+                        }
+                        if (mounted) {
+                          setState(() => _profileGatePassed = true);
+                        }
+                      },
+                    )
+                  : const FilterScreen())
               : (kDebugMode
                   ? GestureDetector(
                       behavior: HitTestBehavior.opaque,

@@ -9402,5 +9402,28 @@
         "type": "String"
       }
     }
-  }
+  },
+  "profilesTitle": "Profiles",
+  "switchProfile": "Switch Profile",
+  "manageProfiles": "Manage Profiles",
+  "manageProfilesSubtitle": "Add, edit, or lock local profiles",
+  "rememberLastProfile": "Remember last profile",
+  "rememberLastProfileSubtitle": "Skip profile picker on app launch",
+  "whosWatching": "Who's watching?",
+  "addProfile": "Add Profile",
+  "editProfile": "Edit Profile",
+  "profileName": "Profile name",
+  "avatarColor": "Avatar color",
+  "customAvatarUrl": "Custom avatar URL (optional)",
+  "pinLock": "PIN lock",
+  "setPin": "Set PIN",
+  "changePin": "Change PIN",
+  "removePin": "Remove PIN",
+  "enterPin": "Enter PIN",
+  "enterPinHint": "Enter 4-digit PIN",
+  "invalidPin": "Incorrect PIN",
+  "pinMustBeDigits": "PIN must be 4 digits",
+  "deleteProfile": "Delete Profile",
+  "deleteProfileConfirm": "Delete this profile and all its local data?",
+  "maxProfilesReached": "Maximum of 6 profiles reached"
 }

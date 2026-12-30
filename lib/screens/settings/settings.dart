@@ -5,7 +5,11 @@ import 'package:anymex/screens/settings/registry/settings_model.dart';
 import 'package:anymex/screens/settings/registry/settings_registry.dart';
 import 'package:anymex/screens/settings/registry/settings_search_controller.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/main.dart' show switchAppProfile;
+import 'package:anymex/screens/profile/profile_selection_screen.dart';
+import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -174,6 +178,40 @@ class _SettingsPageState extends State<SettingsPage> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
         SizedBox(height: headerHeight),
+        Obx(() {
+          final active = ProfileService.activeProfile;
+          final remember = ProfileService.rememberLastProfileRx.value;
+          return AnymeXSectionBuilder(
+            title: context.l10n.profilesTitle,
+            children: [
+              _buildTile(
+                icon: Icons.switch_account_rounded,
+                title: context.l10n.manageProfiles,
+                description: active.name,
+                customTap: () => navigate(
+                  () => ProfileSelectionScreen(
+                    showBackButton: true,
+                    onProfileSelected: (profile) async {
+                      if (profile.id != ProfileService.activeProfileId) {
+                        await switchAppProfile(profile.id);
+                      } else {
+                        Get.back();
+                      }
+                    },
+                  ),
+                ),
+              ),
+              AnymeXTile.toggle(
+                icon: Icons.bolt_rounded,
+                title: context.l10n.rememberLastProfile,
+                subtitle: context.l10n.rememberLastProfileSubtitle,
+                value: remember,
+                onChanged: (value) =>
+                    ProfileService.setRememberLastProfile(value),
+              ),
+            ],
+          );
+        }),
         for (final entry in groups.entries)
           AnymeXSectionBuilder(
             title: settingsLabel(context.l10n, entry.key),

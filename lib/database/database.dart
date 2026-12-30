@@ -8,7 +8,9 @@ import 'package:anymex/database/isar_models/key_value.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/daily_activity.dart';
 import 'package:anymex/database/isar_models/media_stats.dart';
+import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/services/crash_detector.dart';
+import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     hide isar;
@@ -25,7 +27,7 @@ import '../main.dart';
 import 'package:anymex/utils/app_directories.dart';
 
 class Database {
-  Isar _openIsar(Directory dir) {
+  Isar _openIsar(Directory dir, {String dbName = 'AnymeX'}) {
     return Isar.openSync(
       [
         ...AnymeXExtensionBridge.isarSchema,
@@ -36,42 +38,53 @@ class Database {
         MediaStatsSchema
       ],
       directory: dir.path,
-      name: 'AnymeX',
+      name: dbName,
       inspector: true,
     );
   }
 
-  Future<void> init() async {
+  Future<void> switchProfile(int profileId) async {
+    try {
+      if (isar.isOpen) {
+        await isar.close();
+      }
+    } catch (_) {}
+    KvHelper.clearCache();
+    await init(profileId: profileId);
+  }
+
+  Future<void> init({int profileId = 1}) async {
+    final dbName = ProfileService.databaseNameForProfile(profileId);
     Directory? dir;
     try {
-      final existingInstance = Isar.getInstance('AnymeX');
+      final existingInstance = Isar.getInstance(dbName);
       if (existingInstance != null && existingInstance.isOpen) {
         isar = existingInstance;
       } else {
         dir = await getDatabaseDirectory();
-        isar = _openIsar(dir!);
+        isar = _openIsar(dir!, dbName: dbName);
       }
     } catch (e) {
       Logger.e('Primary Isar open failed: $e. Attempting lock recovery...');
       try {
         dir = await getDatabaseDirectory();
-        await _deleteLockFiles(dir!);
-        final existingInstance = Isar.getInstance('AnymeX');
+        await _deleteLockFiles(dir!, dbName: dbName);
+        final existingInstance = Isar.getInstance(dbName);
         if (existingInstance != null && existingInstance.isOpen) {
           isar = existingInstance;
         } else {
-          isar = _openIsar(dir);
+          isar = _openIsar(dir, dbName: dbName);
         }
       } catch (e2) {
         Logger.e(
             'Lock recovery failed: $e2. Creating backup before recovery...');
         try {
           dir = await getDatabaseDirectory();
-          final dbFile = File(path.join(dir!.path, 'AnymeX.isar'));
+          final dbFile = File(path.join(dir!.path, '$dbName.isar'));
           if (await dbFile.exists()) {
             final backupPath = path.join(
               dir.path,
-              'AnymeX.isar.corrupted_bak_${DateTime.now().millisecondsSinceEpoch}',
+              '$dbName.isar.corrupted_bak_${DateTime.now().millisecondsSinceEpoch}',
             );
             try {
               await dbFile.rename(backupPath);
@@ -80,8 +93,8 @@ class Database {
               Logger.e('Failed to back up Isar DB: $renameErr');
             }
           }
-          await _deleteLockFiles(dir);
-          isar = _openIsar(dir);
+          await _deleteLockFiles(dir, dbName: dbName);
+          isar = _openIsar(dir, dbName: dbName);
           Logger.e('Database recovered by creating a fresh Isar instance.');
           WidgetsBinding.instance.addPostFrameCallback((_) {
             errorSnackBar(
@@ -154,8 +167,8 @@ class Database {
     }
   }
 
-  Future<void> _deleteLockFiles(Directory dir) async {
-    for (final name in const ['AnymeX.isar.lock', 'AnymeX.isar-lck']) {
+  Future<void> _deleteLockFiles(Directory dir, {String dbName = 'AnymeX'}) async {
+    for (final name in ['$dbName.isar.lock', '$dbName.isar-lck']) {
       final lockFile = File(path.join(dir.path, name));
       try {
         if (await lockFile.exists()) await lockFile.delete();

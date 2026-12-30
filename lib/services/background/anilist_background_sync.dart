@@ -5,6 +5,7 @@ import 'dart:ui' show Locale;
 
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/l10n/app_localizations.dart';
+import 'package:anymex/services/profile_service.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -35,15 +36,20 @@ class _Store {
     return p;
   }
 
+  String _scoped(String key) {
+    final id = ProfileService.activeProfileId;
+    return id == 1 ? key : '${key}_$id';
+  }
+
   Future<String?> read({required String key}) async =>
-      (await _prefs).getString(key);
+      (await _prefs).getString(_scoped(key));
 
   Future<void> write({required String key, required String value}) async {
-    await (await _prefs).setString(key, value);
+    await (await _prefs).setString(_scoped(key), value);
   }
 
   Future<void> delete({required String key}) async {
-    await (await _prefs).remove(key);
+    await (await _prefs).remove(_scoped(key));
   }
 }
 

@@ -2,6 +2,9 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/main.dart' show switchAppProfile;
+import 'package:anymex/screens/profile/profile_selection_screen.dart';
+import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/screens/downloads/download_screen.dart';
 import 'package:anymex/screens/extensions/ExtensionScreen.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -608,6 +611,29 @@ class SettingsSheet extends StatelessWidget {
                 );
               },
             )),
+        Obx(() {
+          final active = ProfileService.activeProfile;
+          return AnymeXTile(
+            icon: Icons.switch_account_rounded,
+            title: context.l10n.switchProfile,
+            subtitle: active.name,
+            onTap: () {
+              Get.back();
+              navigate(
+                () => ProfileSelectionScreen(
+                  showBackButton: true,
+                  onProfileSelected: (profile) async {
+                    if (profile.id != ProfileService.activeProfileId) {
+                      await switchAppProfile(profile.id);
+                    } else {
+                      Get.back();
+                    }
+                  },
+                ),
+              );
+            },
+          );
+        }),
         AnymeXTile(
           icon: Iconsax.setting,
           title: context.l10n.labelSettings,
