@@ -269,13 +269,45 @@ class ProfileService {
     await PocketBaseSyncService.enqueueProfileUpsert(updated);
   }
 
+  static Future<void> updateSyncPreferences({
+    required int id,
+    bool? syncSecretsEnabled,
+    bool? syncProfilesEnabled,
+    bool? syncProgressEnabled,
+    bool? syncListsEnabled,
+    bool? syncSettingsEnabled,
+    bool? syncStatsEnabled,
+  }) async {
+    final idx = profiles.indexWhere((p) => p.id == id);
+    if (idx == -1) return;
+    final updated = profiles[idx].copyWith(
+      syncSecretsEnabled: syncSecretsEnabled,
+      syncProfilesEnabled: syncProfilesEnabled,
+      syncProgressEnabled: syncProgressEnabled,
+      syncListsEnabled: syncListsEnabled,
+      syncSettingsEnabled: syncSettingsEnabled,
+      syncStatsEnabled: syncStatsEnabled,
+    );
+    profiles[idx] = updated;
+    profiles.refresh();
+    await _persist();
+  }
+
   static Future<void> upsertFromSync(UserProfile profile) async {
     final idx = profiles.indexWhere((p) => p.id == profile.id);
     if (idx == -1) {
       profiles.add(profile);
       profiles.sort((a, b) => a.id.compareTo(b.id));
     } else {
-      profiles[idx] = profile;
+      final existing = profiles[idx];
+      profiles[idx] = profile.copyWith(
+        syncSecretsEnabled: existing.syncSecretsEnabled,
+        syncProfilesEnabled: existing.syncProfilesEnabled,
+        syncProgressEnabled: existing.syncProgressEnabled,
+        syncListsEnabled: existing.syncListsEnabled,
+        syncSettingsEnabled: existing.syncSettingsEnabled,
+        syncStatsEnabled: existing.syncStatsEnabled,
+      );
       profiles.refresh();
     }
     await _persist();

@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/profile/user_profile.dart';
+import 'package:anymex/screens/profile/profile_sync_page.dart';
 import 'package:anymex/screens/profile/widgets/pin_entry_dialog.dart';
 import 'package:anymex/screens/profile/widgets/profile_edit_sheet.dart';
-import 'package:anymex/screens/profile/widgets/sync_account_sheet.dart';
 import 'package:anymex/services/image_upload_service.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -258,7 +258,7 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                   ),
                   const SizedBox(height: 10),
                   TextButton.icon(
-                    onPressed: () => SyncAccountSheet.show(context),
+                    onPressed: () => Get.to(() => const ProfileSyncPage()),
                     icon: Icon(
                       Icons.cloud_sync_rounded,
                       size: 18,
@@ -442,7 +442,7 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
               ),
               const SizedBox(height: 10),
               TextButton.icon(
-                onPressed: () => SyncAccountSheet.show(context),
+                onPressed: () => Get.to(() => const ProfileSyncPage()),
                 icon: Icon(
                   Icons.cloud_sync_rounded,
                   size: 18,

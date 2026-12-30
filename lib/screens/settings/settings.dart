@@ -7,7 +7,7 @@ import 'package:anymex/screens/settings/registry/settings_search_controller.dart
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/main.dart' show switchAppProfile;
 import 'package:anymex/screens/profile/profile_selection_screen.dart';
-import 'package:anymex/screens/profile/widgets/sync_account_sheet.dart';
+import 'package:anymex/screens/profile/profile_sync_page.dart';
 import 'package:anymex/services/pocketbase_sync_service.dart';
 import 'package:anymex/services/profile_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -185,8 +185,7 @@ class _SettingsPageState extends State<SettingsPage> {
           final remember = ProfileService.rememberLastProfileRx.value;
           final syncSignedIn = PocketBaseSyncService.isSignedIn;
           final syncSubtitle = syncSignedIn
-              ? (PocketBaseSyncService.userEmailRx.value ??
-                  context.l10n.cloudSyncSynced)
+              ? '@${PocketBaseSyncService.displayName}'
               : context.l10n.cloudSyncSignedOut;
           return AnymeXSectionBuilder(
             title: context.l10n.profilesTitle,
@@ -212,7 +211,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 icon: Icons.cloud_sync_rounded,
                 title: context.l10n.cloudSyncTitle,
                 description: syncSubtitle,
-                customTap: () => SyncAccountSheet.show(context),
+                customTap: () => navigate(() => const ProfileSyncPage()),
               ),
               AnymeXTile.toggle(
                 icon: Icons.bolt_rounded,

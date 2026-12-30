@@ -28,6 +28,12 @@ class UserProfile {
   final String? pinSalt;
   final String? pinHash;
   final String createdAt;
+  final bool syncSecretsEnabled;
+  final bool syncProfilesEnabled;
+  final bool syncProgressEnabled;
+  final bool syncListsEnabled;
+  final bool syncSettingsEnabled;
+  final bool syncStatsEnabled;
 
   const UserProfile({
     required this.id,
@@ -38,6 +44,12 @@ class UserProfile {
     this.pinSalt,
     this.pinHash,
     this.createdAt = '',
+    this.syncSecretsEnabled = false,
+    this.syncProfilesEnabled = true,
+    this.syncProgressEnabled = true,
+    this.syncListsEnabled = true,
+    this.syncSettingsEnabled = true,
+    this.syncStatsEnabled = true,
   });
 
   bool get hasPin =>
@@ -58,6 +70,12 @@ class UserProfile {
     String? pinHash,
     bool clearPin = false,
     String? createdAt,
+    bool? syncSecretsEnabled,
+    bool? syncProfilesEnabled,
+    bool? syncProgressEnabled,
+    bool? syncListsEnabled,
+    bool? syncSettingsEnabled,
+    bool? syncStatsEnabled,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -70,6 +88,12 @@ class UserProfile {
       pinSalt: clearPin ? null : (pinSalt ?? this.pinSalt),
       pinHash: clearPin ? null : (pinHash ?? this.pinHash),
       createdAt: createdAt ?? this.createdAt,
+      syncSecretsEnabled: syncSecretsEnabled ?? this.syncSecretsEnabled,
+      syncProfilesEnabled: syncProfilesEnabled ?? this.syncProfilesEnabled,
+      syncProgressEnabled: syncProgressEnabled ?? this.syncProgressEnabled,
+      syncListsEnabled: syncListsEnabled ?? this.syncListsEnabled,
+      syncSettingsEnabled: syncSettingsEnabled ?? this.syncSettingsEnabled,
+      syncStatsEnabled: syncStatsEnabled ?? this.syncStatsEnabled,
     );
   }
 
@@ -83,6 +107,12 @@ class UserProfile {
       'pinSalt': pinSalt,
       'pinHash': pinHash,
       'createdAt': createdAt,
+      'syncSecretsEnabled': syncSecretsEnabled,
+      'syncProfilesEnabled': syncProfilesEnabled,
+      'syncProgressEnabled': syncProgressEnabled,
+      'syncListsEnabled': syncListsEnabled,
+      'syncSettingsEnabled': syncSettingsEnabled,
+      'syncStatsEnabled': syncStatsEnabled,
     };
   }
 
@@ -105,6 +135,12 @@ class UserProfile {
       pinSalt: json['pinSalt'] as String?,
       pinHash: json['pinHash'] as String?,
       createdAt: (json['createdAt'] as String?) ?? '',
+      syncSecretsEnabled: (json['syncSecretsEnabled'] as bool?) ?? false,
+      syncProfilesEnabled: (json['syncProfilesEnabled'] as bool?) ?? true,
+      syncProgressEnabled: (json['syncProgressEnabled'] as bool?) ?? true,
+      syncListsEnabled: (json['syncListsEnabled'] as bool?) ?? true,
+      syncSettingsEnabled: (json['syncSettingsEnabled'] as bool?) ?? true,
+      syncStatsEnabled: (json['syncStatsEnabled'] as bool?) ?? true,
     );
   }
 }

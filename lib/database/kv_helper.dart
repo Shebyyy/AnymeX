@@ -23,6 +23,7 @@ extension KvExtensions on Enum {
 class KvHelper {
   static final Map<String, dynamic> _cache = {};
   static final Set<String> _missingKeys = {};
+  static void Function(String key, String? encodedValue)? onChanged;
 
   /// Drops cached values so subsequent reads come from Isar.
   static void clearCache() {
@@ -128,26 +129,30 @@ class KvHelper {
     _missingKeys.remove(key);
     _cache[key] = value;
 
+    final encoded = jsonEncode({'val': value});
     final data = KeyValue()
       ..key = key
-      ..value = jsonEncode({'val': value});
+      ..value = encoded;
 
     isar.writeTxn(() async {
       await isar.collection<KeyValue>().put(data);
     });
+    onChanged?.call(key, encoded);
   }
 
   static Future<void> setAsync<T>(String key, T value) async {
     _missingKeys.remove(key);
     _cache[key] = value;
 
+    final encoded = jsonEncode({'val': value});
     final data = KeyValue()
       ..key = key
-      ..value = jsonEncode({'val': value});
+      ..value = encoded;
 
     await isar.writeTxn(() async {
       await isar.collection<KeyValue>().put(data);
     });
+    onChanged?.call(key, encoded);
   }
 
   static void remove(String key) {
@@ -161,6 +166,7 @@ class KvHelper {
         await col.delete(data.id);
       }
     });
+    onChanged?.call(key, null);
   }
 
   static Future<void> removeAsync(String key) async {
@@ -174,6 +180,35 @@ class KvHelper {
 
     await isar.writeTxn(() async {
       await col.delete(data.id);
+    });
+    onChanged?.call(key, null);
+  }
+
+  static Future<void> setRawFromSync(String key, String? encoded) async {
+    if (encoded == null) {
+      _cache.remove(key);
+      _missingKeys.add(key);
+      final col = isar.collection<KeyValue>();
+      final data = await col.filter().keyEqualTo(key).findFirst();
+      if (data != null) {
+        await isar.writeTxn(() async {
+          await col.delete(data.id);
+        });
+      }
+      return;
+    }
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is Map && decoded.containsKey('val')) {
+        _missingKeys.remove(key);
+        _cache[key] = decoded['val'];
+      }
+    } catch (_) {}
+    final data = KeyValue()
+      ..key = key
+      ..value = encoded;
+    await isar.writeTxn(() async {
+      await isar.collection<KeyValue>().put(data);
     });
   }
 }

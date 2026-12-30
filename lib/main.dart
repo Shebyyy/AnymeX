@@ -326,8 +326,17 @@ void main(List<String> args) async {
 
 Future<void> switchAppProfile(int targetProfileId) async {
   await ProfileService.setActiveProfile(targetProfileId);
+  final existingExtManager = Get.isRegistered<ExtensionManager>()
+      ? Get.find<ExtensionManager>()
+      : null;
   await Get.deleteAll(force: true);
+  if (existingExtManager != null) {
+    Get.put<ExtensionManager>(existingExtManager, permanent: true);
+  }
   await Database().switchProfile(targetProfileId);
+  if (!Get.isRegistered<ExtensionManager>()) {
+    Get.put<ExtensionManager>(ExtensionManager(), permanent: true);
+  }
   _initializeGetxController();
   Get.offAll(() => const FilterScreen());
 }
