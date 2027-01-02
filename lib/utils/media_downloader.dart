@@ -110,10 +110,34 @@ class MediaDownloader {
 
   static String getAudioExtension(String url) {
     final lower = url.toLowerCase().split('?').first;
+    if (lower.endsWith('.m3u8') || lower.endsWith('.m3u')) {
+      return '.ts';
+    }
     for (final ext in ['.m4a', '.aac', '.mp3', '.ogg', '.opus', '.flac', '.wav', '.ts']) {
       if (lower.endsWith(ext)) return ext;
     }
     return '.m4a';
+  }
+
+  static bool _looksLikeHlsPlaylistBytes(List<int> bytes) {
+    final len = bytes.length < 64 ? bytes.length : 64;
+    final head = String.fromCharCodes(bytes.sublist(0, len))
+        .replaceFirst('\uFEFF', '')
+        .trimLeft();
+    return head.startsWith('#EXTM3U');
+  }
+
+  static bool _looksLikeHlsPlaylistFile(File file) {
+    try {
+      final raf = file.openSync();
+      try {
+        return _looksLikeHlsPlaylistBytes(raf.readSync(64));
+      } finally {
+        raf.closeSync();
+      }
+    } catch (_) {
+      return false;
+    }
   }
 
   static String _uniqueTrackFileName(
@@ -136,6 +160,7 @@ class MediaDownloader {
     required String folderName,
     required String Function(String url) extensionResolver,
     required List<hive.Track> outSaved,
+    bool isAudio = false,
   }) async {
     if (subDownloadDir == null || episodeNumber == null || tracks.isEmpty) {
       return;
@@ -147,9 +172,23 @@ class MediaDownloader {
       final rawFile = element.file?.trim() ?? '';
       if (rawFile.isEmpty) continue;
       if (!rawFile.startsWith('http://') && !rawFile.startsWith('https://')) {
-        if (File(rawFile).existsSync()) {
+        final local = File(rawFile);
+        if (local.existsSync() &&
+            (!isAudio || !_looksLikeHlsPlaylistFile(local))) {
           outSaved.add(hive.Track(file: rawFile, label: element.label));
         }
+        continue;
+      }
+
+      final lowerUrl = rawFile.toLowerCase().split('?').first;
+      if (isAudio && (lowerUrl.endsWith('.m3u8') || lowerUrl.endsWith('.m3u'))) {
+        try {
+          await _downloadHlsAudioRendition(
+            audioM3u8Url: rawFile,
+            label: element.label ?? 'Audio',
+            usedNames: usedNames,
+          );
+        } catch (_) {}
         continue;
       }
 
@@ -160,7 +199,9 @@ class MediaDownloader {
         usedNames,
       );
       final targetFile = File(path.join(folder, safeName));
-      if (targetFile.existsSync() && targetFile.lengthSync() > 0) {
+      if (targetFile.existsSync() &&
+          targetFile.lengthSync() > 0 &&
+          (!isAudio || !_looksLikeHlsPlaylistFile(targetFile))) {
         outSaved.add(hive.Track(file: targetFile.path, label: element.label));
         continue;
       }
@@ -171,6 +212,15 @@ class MediaDownloader {
           3,
         );
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          if (isAudio && _looksLikeHlsPlaylistBytes(response.bodyBytes)) {
+            await _downloadHlsAudioRendition(
+              audioM3u8Url: rawFile,
+              label: element.label ?? 'Audio',
+              playlistBody: response.body,
+              usedNames: usedNames,
+            );
+            continue;
+          }
           if (!targetFile.parent.existsSync()) {
             targetFile.parent.createSync(recursive: true);
           }
@@ -211,6 +261,7 @@ class MediaDownloader {
           folderName: 'Episode_${episodeNumber}_audio',
           extensionResolver: getAudioExtension,
           outSaved: downloadedAudios,
+          isAudio: true,
         );
       }
       _completed = true;
@@ -443,15 +494,29 @@ class MediaDownloader {
   Future<void> _downloadHlsAudioRendition({
     required String audioM3u8Url,
     required String label,
+    String? playlistBody,
+    Set<String>? usedNames,
   }) async {
-    final audioBody = await _fetchText(audioM3u8Url, headers);
+    var effectiveUrl = audioM3u8Url;
+    var audioBody = playlistBody ?? await _fetchText(audioM3u8Url, headers);
+    if (_isMasterPlaylist(audioBody)) {
+      final audioEntry = _resolveDefaultAudioPlaylist(audioBody, effectiveUrl);
+      if (audioEntry != null) {
+        effectiveUrl = audioEntry.uri;
+      } else {
+        effectiveUrl = _resolveBestVariant(audioBody, effectiveUrl, null);
+      }
+      audioBody = await _fetchText(effectiveUrl, headers);
+    }
     final audioSegments =
-        await _parseMediaPlaylist(audioBody, audioM3u8Url, headers);
+        await _parseMediaPlaylist(audioBody, effectiveUrl, headers);
     if (audioSegments.isEmpty) return;
 
     final audioDir = path.join(subDownloadDir!, 'Episode_${episodeNumber}_audio');
     await Directory(audioDir).create(recursive: true);
-    final safeName = sanitizePathSegment('$label.ts');
+    final safeName = usedNames != null
+        ? _uniqueTrackFileName(label, '.ts', usedNames)
+        : sanitizePathSegment('$label.ts');
     final outputFile = File(path.join(audioDir, safeName));
     final sink = outputFile.openWrite();
     try {

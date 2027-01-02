@@ -308,6 +308,23 @@ class MediaRemuxService {
     return false;
   }
 
+  static bool isHlsPlaylistFile(File file) {
+    try {
+      final raf = file.openSync();
+      try {
+        final header = raf.readSync(64);
+        final text = String.fromCharCodes(header)
+            .replaceFirst('\uFEFF', '')
+            .trimLeft();
+        return text.startsWith('#EXTM3U');
+      } finally {
+        raf.closeSync();
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
   static List<RemuxTrackInput> tracksToInputs(
     List<hive.Track>? tracks, {
     required String fallbackLabel,
@@ -321,10 +338,14 @@ class MediaRemuxService {
       if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
         continue;
       }
-      if (!File(filePath).existsSync()) continue;
+      final file = File(filePath);
+      if (!file.existsSync()) continue;
       if (onlyTextSubtitles) {
         final ext = p.extension(filePath).toLowerCase();
         if (!textSubtitleExtensions.contains(ext)) continue;
+      } else if (isHlsPlaylistFile(file)) {
+        Logger.w('Skipping HLS playlist saved as audio track: $filePath');
+        continue;
       }
       final rawLabel = (track.label ?? '').trim();
       final title = rawLabel.isNotEmpty
@@ -458,6 +479,7 @@ class MediaRemuxService {
     int existingSubtitleStreams = 0,
     int existingAttachmentStreams = 0,
     bool? inputHasAacAudio,
+    List<String> existingSubtitleCodecs = const [],
   }) {
     final inputPath = request.inputPath;
     final sourceExt = p.extension(inputPath).toLowerCase();
@@ -542,6 +564,12 @@ class MediaRemuxService {
       }
     } else if (targetExt == '.mkv') {
       args.addAll(['-c:s', 'copy']);
+      for (var i = 0; i < existingSubtitleCodecs.length; i++) {
+        final codec = existingSubtitleCodecs[i].toLowerCase();
+        if (codec == 'mov_text' || codec == 'webvtt') {
+          args.addAll(['-c:s:$i', 'srt']);
+        }
+      }
       if (willEmbedCover) {
         final mime = coverExt == '.png' ? 'image/png' : 'image/jpeg';
         final attachName = coverExt == '.png' ? 'cover.png' : 'cover.jpg';
@@ -682,6 +710,7 @@ class MediaRemuxService {
     int subtitleStreams,
     int attachmentStreams,
     bool? hasAacAudio,
+    List<String> subtitleCodecs,
   })> probeMediaInfo(String inputPath) async {
     if (!isSupported) {
       return (
@@ -691,6 +720,7 @@ class MediaRemuxService {
         subtitleStreams: 0,
         attachmentStreams: 0,
         hasAacAudio: null,
+        subtitleCodecs: const <String>[],
       );
     }
     try {
@@ -702,6 +732,7 @@ class MediaRemuxService {
           subtitleStreams: 0,
           attachmentStreams: 0,
           hasAacAudio: null,
+          subtitleCodecs: const <String>[],
         );
       }
       final info = await addon.getMediaInformation(inputPath, timeoutMs: 15000);
@@ -714,6 +745,7 @@ class MediaRemuxService {
       var subtitleStreams = 0;
       var attachmentStreams = 0;
       bool? hasAac;
+      final subtitleCodecs = <String>[];
       final streams = info?['streams'];
       if (streams is List) {
         for (final stream in streams) {
@@ -727,6 +759,7 @@ class MediaRemuxService {
             hasAac = (hasAac ?? false) || codec.contains('aac');
           } else if (type == 'subtitle') {
             subtitleStreams++;
+            subtitleCodecs.add(codec);
           } else if (type == 'attachment') {
             attachmentStreams++;
           }
@@ -739,6 +772,7 @@ class MediaRemuxService {
         subtitleStreams: subtitleStreams,
         attachmentStreams: attachmentStreams,
         hasAacAudio: audioStreams > 0 ? hasAac : null,
+        subtitleCodecs: subtitleCodecs,
       );
     } catch (e) {
       Logger.w('FFprobe media info probe skipped: $e');
@@ -749,6 +783,7 @@ class MediaRemuxService {
         subtitleStreams: 0,
         attachmentStreams: 0,
         hasAacAudio: null,
+        subtitleCodecs: const <String>[],
       );
     }
   }
@@ -833,6 +868,7 @@ class MediaRemuxService {
       existingSubtitleStreams: mediaInfo.subtitleStreams,
       existingAttachmentStreams: mediaInfo.attachmentStreams,
       inputHasAacAudio: mediaInfo.hasAacAudio,
+      existingSubtitleCodecs: mediaInfo.subtitleCodecs,
     );
     final tempFile = File(plan.tempOutputPath);
     if (await tempFile.exists()) {
