@@ -1,3 +1,4 @@
+import 'package:anymex/widgets/anymex_refresh.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
@@ -174,7 +175,7 @@ class NotificationScreen extends GetView<NotificationController> {
       }
 
       if (controller.anilistError.value.isNotEmpty) {
-        return RefreshIndicator(
+        return AnymexRefresh(
           onRefresh: controller.refresh,
           color: colorScheme.primary,
           child: SingleChildScrollView(
@@ -210,7 +211,7 @@ class NotificationScreen extends GetView<NotificationController> {
           _buildAnilistFilterChips(context, colorScheme),
           Expanded(
             child: items.isEmpty
-                ? RefreshIndicator(
+                ? AnymexRefresh(
                     onRefresh: controller.refresh,
                     color: colorScheme.primary,
                     child: SingleChildScrollView(
@@ -247,7 +248,7 @@ class NotificationScreen extends GetView<NotificationController> {
                       ),
                     ),
                   )
-                : RefreshIndicator(
+                : AnymexRefresh(
                     onRefresh: controller.refresh,
                     color: colorScheme.primary,
                     child: NotificationListener<ScrollNotification>(
@@ -381,7 +382,7 @@ class NotificationScreen extends GetView<NotificationController> {
             }
 
             if (controller.error.value.isNotEmpty) {
-              return RefreshIndicator(
+              return AnymexRefresh(
                 onRefresh: controller.refresh,
                 color: colorScheme.primary,
                 child: SingleChildScrollView(
@@ -393,7 +394,7 @@ class NotificationScreen extends GetView<NotificationController> {
             }
 
             if (controller.notifications.isEmpty) {
-              return RefreshIndicator(
+              return AnymexRefresh(
                 onRefresh: controller.refresh,
                 color: colorScheme.primary,
                 child: SingleChildScrollView(
@@ -404,7 +405,7 @@ class NotificationScreen extends GetView<NotificationController> {
               );
             }
 
-            return RefreshIndicator(
+            return AnymexRefresh(
               onRefresh: controller.refresh,
               color: colorScheme.primary,
               child: NotificationListener<ScrollNotification>(

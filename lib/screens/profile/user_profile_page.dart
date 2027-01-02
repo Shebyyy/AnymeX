@@ -1,3 +1,4 @@
+import 'package:anymex/widgets/anymex_refresh.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'dart:ui';
@@ -441,7 +442,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                 ];
               },
               body: _selectedTab == 1
-                  ? RefreshIndicator(
+                  ? AnymexRefresh(
                       onRefresh: () => _refreshActivityTab(showMessage: false),
                       child: tabScrollView,
                     )

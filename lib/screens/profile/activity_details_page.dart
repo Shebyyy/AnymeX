@@ -1,3 +1,4 @@
+import 'package:anymex/widgets/anymex_refresh.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Media/media.dart';
@@ -271,7 +272,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                     ),
                   ),
                   Expanded(
-                    child: RefreshIndicator(
+                    child: AnymexRefresh(
                       onRefresh: _fetchReplies,
                       child: ListView(
                         controller: scrollController,

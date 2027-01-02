@@ -1,3 +1,4 @@
+import 'package:anymex/widgets/anymex_refresh.dart';
 import 'dart:io';
 
 import 'package:anymex/controllers/local_library/local_library_controller.dart';
@@ -297,7 +298,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
             final effectiveTopPad =
                 (topPad - 30.0).clamp(0.0, double.infinity);
 
-            return RefreshIndicator(
+            return AnymexRefresh(
               onRefresh: () => _controller.scanType(activeType),
               child: CustomScrollView(
                 slivers: [

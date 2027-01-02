@@ -1,3 +1,4 @@
+import 'package:anymex/widgets/anymex_refresh.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:math' as math;
 
@@ -307,7 +308,7 @@ class _HomePageState extends State<HomePage> {
 
     final List<dynamic> novelData = [];
 
-    return RefreshIndicator(
+    return AnymexRefresh(
       onRefresh: () {
         final currentService = serviceHandler.serviceType.value;
         if (currentService != ServicesType.offline &&

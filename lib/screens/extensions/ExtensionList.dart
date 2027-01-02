@@ -1,3 +1,4 @@
+import 'package:anymex/widgets/anymex_refresh.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/utils/language.dart';
@@ -409,7 +410,7 @@ class _ExtensionListState extends State<ExtensionList>
         ? 60.0
         : (MediaQuery.paddingOf(context).bottom + 105.0);
 
-    return RefreshIndicator(
+    return AnymexRefresh(
       onRefresh: _refreshData,
       child: Padding(
         padding: const EdgeInsets.only(top: 10),
