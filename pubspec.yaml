@@ -8,7 +8,7 @@ environment:
     flutter: ">=3.0.0"
 
 dependencies:
-  custom_refresh_indicator: ^4.0.1
+    custom_refresh_indicator: ^4.1.0
     algorithmic: ^0.0.11
     blur: ^4.0.0
     cached_network_image: ^3.4.1
