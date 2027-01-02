@@ -87,7 +87,8 @@ class _ConvertExistingSheetState extends State<ConvertExistingSheet> {
       setState(() {
         _currentIndex = i + 1;
         _itemProgress = 0.0;
-        _activeLabel = '${item.summary.title} · Ep ${item.episode.number}';
+        _activeLabel =
+            context.l10n.mediaTitleEp(item.summary.title, item.episode.number);
       });
 
       final result = await _controller.convertExistingEpisode(
@@ -355,8 +356,8 @@ class _ConvertExistingSheetState extends State<ConvertExistingSheet> {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 2),
                           child: AnymeXTile.checkbox(
-                            title:
-                                '${item.summary.title} · Ep ${item.episode.number}',
+                            title: l10n.mediaTitleEp(
+                                item.summary.title, item.episode.number),
                             subtitle: item.reason,
                             value: selected,
                             borderRadius: radius,

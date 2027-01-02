@@ -1194,7 +1194,6 @@ class DownloadController extends GetxController {
         }
       });
 
-      // A paused or cancelled download must not go on to conversion
       if (_isHalted(task)) {
         _releaseSlot(task.taskId);
         return;
@@ -1302,7 +1301,6 @@ class DownloadController extends GetxController {
         }
 
         if (result.cancelled || _isHalted(task)) {
-          // keep "paused" so the download can be resumed
           if (task.status != DownloadStatus.paused) {
             task.status = DownloadStatus.cancelled;
           }
@@ -1357,7 +1355,6 @@ class DownloadController extends GetxController {
       _processScrapeQueue();
       _updateNotification();
     } catch (e) {
-      // pausing or cancelling also throws; that is not a failure
       if (!_isHalted(task)) {
         task.status = DownloadStatus.failed;
         task.errorMessage = e.toString();
@@ -1771,7 +1768,6 @@ class DownloadController extends GetxController {
     if (task != null) {
       task.status = DownloadStatus.queued;
       activeTasks.refresh();
-      // let the paused run finish unwinding first
       await _runs[taskId];
       if (task.status != DownloadStatus.queued) return;
       _scrapeQueue.removeWhere((r) => r.task.taskId == taskId);
@@ -3448,26 +3444,32 @@ class DownloadController extends GetxController {
           reasons.add(
               '${srcExt.replaceFirst('.', '').toUpperCase()} -> ${targetExt.replaceFirst('.', '').toUpperCase()}');
         }
+        final l10n = Get.context?.l10n;
         if (options.embedSubtitles &&
             subInputs.isNotEmpty &&
             MediaRemuxService.containerSupportsTextSubtitles(targetExt)) {
           reasons.add(
-              '${subInputs.length} sub${subInputs.length == 1 ? '' : 's'}');
+            l10n?.ffmpegReasonSub(subInputs.length) ??
+                '${subInputs.length} sub${subInputs.length == 1 ? '' : 's'}',
+          );
         }
         if (options.embedAudio &&
             audioInputs.isNotEmpty &&
             MediaRemuxService.containerSupportsExtraAudio(targetExt)) {
-          reasons.add('${audioInputs.length} audio');
+          reasons.add(
+            l10n?.ffmpegReasonAudio(audioInputs.length) ??
+                '${audioInputs.length} audio',
+          );
         }
         if (options.embedCoverArt &&
             hasCover &&
             MediaRemuxService.containerSupportsCoverArt(targetExt)) {
-          reasons.add('cover');
+          reasons.add(l10n?.ffmpegReasonCover ?? 'cover');
         }
         if (options.embedMetadata &&
             MediaRemuxService.containerSupportsMetadata(targetExt) &&
             reasons.isEmpty) {
-          reasons.add('metadata');
+          reasons.add(l10n?.ffmpegReasonMetadata ?? 'metadata');
         }
 
         results.add(ConvertibleEpisode(
@@ -3477,7 +3479,9 @@ class DownloadController extends GetxController {
           filePath: filePath,
           subtitleInputs: subInputs,
           audioInputs: audioInputs,
-          reason: reasons.isNotEmpty ? reasons.join(' · ') : 'Custom FFmpeg',
+          reason: reasons.isNotEmpty
+              ? reasons.join(' · ')
+              : (l10n?.ffmpegReasonCustom ?? 'Custom FFmpeg'),
         ));
       }
     }

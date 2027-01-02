@@ -193,7 +193,6 @@ class _SettingsDownloadsState extends State<SettingsDownloads> {
                                         },
                                 );
                               }(),
-                              // options appear once the add-on is installed
                               if (MediaRemuxService.addon.installed.value) ...[
                               AnymeXTile.toggle(
                                 icon: Icons.movie_creation_outlined,

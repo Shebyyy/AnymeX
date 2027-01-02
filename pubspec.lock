@@ -62,7 +62,7 @@ packages:
     description:
       path: "."
       ref: "feat/ffmpegkit-addon"
-      resolved-ref: d978ce0692db5a61eee1161b670f0880e2091c98
+      resolved-ref: ccbdccaec3d1f5c8c52c05ab70cb168451ff18a4
       url: "https://github.com/Shebyyy/AnymeXExtensionRuntimeBridge.git"
     source: git
     version: "1.6.1"

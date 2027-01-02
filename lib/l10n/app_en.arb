@@ -9558,5 +9558,35 @@
         "type": "String"
       }
     }
-  }
+  },
+  "ffmpegUnsupportedArchError": "FFmpeg is not supported on this architecture.",
+  "ffmpegAddonNotInstalledError": "FFmpeg add-on is not installed.",
+  "ffmpegInputMissingError": "Input video file is missing or empty.",
+  "ffmpegExitedWithCode": "FFmpeg exited with code {code}",
+  "@ffmpegExitedWithCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegReasonSub": "{count, plural, =1{1 sub} other{{count} subs}}",
+  "@ffmpegReasonSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegReasonAudio": "{count} audio",
+  "@ffmpegReasonAudio": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegReasonCover": "cover",
+  "ffmpegReasonMetadata": "metadata",
+  "ffmpegReasonCustom": "Custom FFmpeg"
 }

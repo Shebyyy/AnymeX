@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/track.dart' as hive;
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:get/get.dart';
@@ -771,7 +772,6 @@ class MediaRemuxService {
 
   Future<void> _queue = Future.value();
 
-  /// One FFmpeg run at a time: the native cancel stops every running session.
   Future<RemuxResult> remux(RemuxRequest request) {
     _cancelledTaskIds.remove(request.taskId);
     final result = _queue.then((_) => _remux(request));
@@ -787,11 +787,13 @@ class MediaRemuxService {
         outputPath: request.inputPath,
       );
     }
+    final l10n = Get.context?.l10n;
     if (!isSupported) {
       return RemuxResult(
         success: false,
         outputPath: request.inputPath,
-        errorMessage: 'FFmpeg is not supported on this architecture.',
+        errorMessage: l10n?.ffmpegUnsupportedArchError ??
+            'FFmpeg is not supported on this architecture.',
       );
     }
 
@@ -799,7 +801,8 @@ class MediaRemuxService {
       return RemuxResult(
         success: false,
         outputPath: request.inputPath,
-        errorMessage: 'FFmpeg add-on is not installed.',
+        errorMessage: l10n?.ffmpegAddonNotInstalledError ??
+            'FFmpeg add-on is not installed.',
       );
     }
 
@@ -808,7 +811,8 @@ class MediaRemuxService {
       return RemuxResult(
         success: false,
         outputPath: request.inputPath,
-        errorMessage: 'Input video file is missing or empty.',
+        errorMessage: l10n?.ffmpegInputMissingError ??
+            'Input video file is missing or empty.',
       );
     }
 
@@ -896,7 +900,8 @@ class MediaRemuxService {
           outputPath: request.inputPath,
           errorMessage: errLine.isNotEmpty
               ? errLine
-              : 'FFmpeg exited with code ${result.returnCode.value}',
+              : (l10n?.ffmpegExitedWithCode(result.returnCode.value) ??
+                  'FFmpeg exited with code ${result.returnCode.value}'),
         );
       }
 
