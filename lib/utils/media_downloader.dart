@@ -304,9 +304,22 @@ class MediaDownloader {
       globalIv = firstWithKey.key.iv;
     }
 
-    final pendingSegments = tsInfos
-        .where((ts) => !File(path.join(tempDir, '${ts.name}.ts')).existsSync())
-        .toList();
+    final totalSegments = tsInfos.length;
+    final pendingSegments = <TsInfo>[];
+    var initialCompleted = 0;
+    var initialBytes = 0;
+    for (final ts in tsInfos) {
+      final segFile = File(path.join(tempDir, '${ts.name}.ts'));
+      if (segFile.existsSync()) {
+        final len = segFile.lengthSync();
+        if (len > 0) {
+          initialCompleted++;
+          initialBytes += len;
+          continue;
+        }
+      }
+      pendingSegments.add(ts);
+    }
 
     await DownloadIsolatePool.instance.submitM3u8Download(
       taskId: taskId,
@@ -318,6 +331,9 @@ class MediaDownloader {
       concurrentDownloads: concurrentDownloads,
       headers: headers,
       itemType: itemType,
+      initialCompleted: initialCompleted,
+      totalSegments: totalSegments,
+      initialBytes: initialBytes,
       onProgress: (progress) {
         onProgress(progress);
       },

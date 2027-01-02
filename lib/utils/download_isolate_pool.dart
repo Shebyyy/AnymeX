@@ -155,6 +155,9 @@ class DownloadIsolatePool {
     required int concurrentDownloads,
     required Map<String, String>? headers,
     required ItemType itemType,
+    int initialCompleted = 0,
+    int totalSegments = 0,
+    int initialBytes = 0,
     required void Function(DownloadProgress) onProgress,
     required void Function() onComplete,
     required void Function(Exception) onError,
@@ -180,6 +183,9 @@ class DownloadIsolatePool {
         concurrentDownloads: concurrentDownloads,
         headers: headers,
         itemType: itemType,
+        initialCompleted: initialCompleted,
+        totalSegments: totalSegments,
+        initialBytes: initialBytes,
       ),
       sendPort: receivePort.sendPort,
     );
@@ -313,6 +319,9 @@ class M3u8DownloadParams {
   final int concurrentDownloads;
   final Map<String, String>? headers;
   final ItemType itemType;
+  final int initialCompleted;
+  final int totalSegments;
+  final int initialBytes;
 
   M3u8DownloadParams({
     required this.taskId,
@@ -324,6 +333,9 @@ class M3u8DownloadParams {
     required this.concurrentDownloads,
     required this.headers,
     required this.itemType,
+    this.initialCompleted = 0,
+    this.totalSegments = 0,
+    this.initialBytes = 0,
   });
 }
 
@@ -648,33 +660,138 @@ Future<int> _downloadFile(
       await file.writeAsBytes(response.bodyBytes);
       return response.bodyBytes.length;
     } else {
+      final finalFile = File(pageUrl.fileName!);
+      final partFile = File('${pageUrl.fileName!}.part');
       int received = 0;
       await _withRetry((_) async {
         if (taskId != null && downloadTaskCancellation[taskId] == true) {
           throw DownloadPoolException('Cancelled');
         }
-        var request = http.Request('GET', Uri.parse(pageUrl.url));
-        request.headers.addAll(pageUrl.headers ?? {});
-        http.StreamedResponse response = await client.send(request);
-        if (response.statusCode != 200) {
+        await partFile.parent.create(recursive: true);
+        final existingBytes =
+            partFile.existsSync() ? partFile.lengthSync() : 0;
+
+        final request = http.Request('GET', Uri.parse(pageUrl.url));
+        if (pageUrl.headers != null) {
+          request.headers.addAll(pageUrl.headers!);
+        }
+        if (existingBytes > 0) {
+          request.headers.removeWhere((k, _) => k.toLowerCase() == 'range');
+          request.headers['Range'] = 'bytes=$existingBytes-';
+        }
+
+        final response = await client.send(request);
+        final status = response.statusCode;
+
+        if (status == 416) {
+          final cr = _parseContentRange(response.headers['content-range']);
+          if (cr.total != null && cr.total! > 0 && existingBytes == cr.total!) {
+            received = existingBytes;
+            try {
+              replyPort.send(
+                DownloadProgress(
+                  received,
+                  cr.total!,
+                  itemType,
+                  pageUrl: pageUrl,
+                  bytes: received,
+                ),
+              );
+            } catch (_) {}
+            return;
+          }
+          if (partFile.existsSync()) {
+            await partFile.delete();
+          }
           throw DownloadPoolException(
-            'Failed to download file: ${pageUrl.fileName!}',
+            'Range not satisfiable for ${pageUrl.fileName!}',
           );
         }
-        int total = response.contentLength ?? 0;
-        received = 0;
 
-        final file = File(pageUrl.fileName!);
-        await file.parent.create(recursive: true);
-        final sink = file.openWrite();
+        if (status != 200 && status != 206) {
+          throw DownloadPoolException(
+            'HTTP $status downloading file: ${pageUrl.fileName!}',
+          );
+        }
+
+        bool append = false;
+        int total = 0;
+        if (status == 206) {
+          final cr = _parseContentRange(response.headers['content-range']);
+          if (cr.start != null && cr.start != existingBytes) {
+            if (cr.start == 0) {
+              append = false;
+              received = 0;
+              total = cr.total ?? (response.contentLength ?? 0);
+            } else {
+              if (partFile.existsSync()) {
+                await partFile.delete();
+              }
+              throw DownloadPoolException(
+                'Unexpected content-range ${response.headers['content-range']} for ${pageUrl.fileName!}',
+              );
+            }
+          } else {
+            append = existingBytes > 0;
+            received = existingBytes;
+            total = cr.total ??
+                (response.contentLength != null
+                    ? existingBytes + response.contentLength!
+                    : 0);
+          }
+        } else {
+          append = false;
+          received = 0;
+          total = response.contentLength ?? 0;
+        }
+
+        if (append && total > 0 && received > total) {
+          if (partFile.existsSync()) {
+            await partFile.delete();
+          }
+          throw DownloadPoolException(
+            'Partial file larger than remote size for ${pageUrl.fileName!}',
+          );
+        }
+
+        if (append && total > 0 && received == total) {
+          try {
+            replyPort.send(
+              DownloadProgress(
+                received,
+                total,
+                itemType,
+                pageUrl: pageUrl,
+                bytes: received,
+              ),
+            );
+          } catch (_) {}
+          return;
+        }
+
+        if (received > 0 && total > 0) {
+          try {
+            replyPort.send(
+              DownloadProgress(
+                received,
+                total,
+                itemType,
+                pageUrl: pageUrl,
+                bytes: received,
+              ),
+            );
+          } catch (_) {}
+        }
+
+        final raf = await partFile.open(
+          mode: append ? FileMode.append : FileMode.write,
+        );
         try {
-          await for (var value in response.stream) {
+          await for (final value in response.stream) {
             if (taskId != null && downloadTaskCancellation[taskId] == true) {
-              await sink.close();
-              if (file.existsSync()) await file.delete();
               throw DownloadPoolException('Cancelled');
             }
-            sink.add(value);
+            await raf.writeFrom(value);
             received += value.length;
             try {
               replyPort.send(
@@ -689,10 +806,20 @@ Future<int> _downloadFile(
             } catch (_) {}
           }
         } finally {
-          await sink.flush();
-          await sink.close();
+          await raf.close();
+        }
+
+        if (total > 0 && received < total) {
+          throw DownloadPoolException(
+            'Incomplete download ($received/$total) for ${pageUrl.fileName!}',
+          );
         }
       }, 3);
+
+      if (finalFile.existsSync()) {
+        await finalFile.delete();
+      }
+      await partFile.rename(finalFile.path);
       return received;
     }
   } catch (e) {
@@ -703,17 +830,45 @@ Future<int> _downloadFile(
   }
 }
 
+({int? start, int? end, int? total}) _parseContentRange(String? header) {
+  if (header == null) return (start: null, end: null, total: null);
+  final match = RegExp(
+    r'bytes\s+(?:(\d+)-(\d+)|\*)/(\d+|\*)',
+    caseSensitive: false,
+  ).firstMatch(header.trim());
+  if (match == null) return (start: null, end: null, total: null);
+  final start = match.group(1) != null ? int.tryParse(match.group(1)!) : null;
+  final end = match.group(2) != null ? int.tryParse(match.group(2)!) : null;
+  final totalStr = match.group(3);
+  final total =
+      (totalStr != null && totalStr != '*') ? int.tryParse(totalStr) : null;
+  return (start: start, end: end, total: total);
+}
+
 Future<void> _processM3u8Download(
   M3u8DownloadParams params,
   SendPort replyPort,
   http.Client client,
 ) async {
-  int completed = 0;
-  int totalBytes = 0;
-  final total = params.segments.length;
+  int completed = params.initialCompleted;
+  int totalBytes = params.initialBytes;
+  final total = params.totalSegments > 0
+      ? params.totalSegments
+      : params.segments.length + params.initialCompleted;
   final Queue<TsInfo> queue = Queue<TsInfo>.from(params.segments);
   final List<TsInfo> failedSegments = [];
   int maxPasses = 5;
+
+  if (completed > 0 && total > 0) {
+    replyPort.send(
+      DownloadProgress(
+        completed,
+        total,
+        params.itemType,
+        bytes: totalBytes,
+      ),
+    );
+  }
 
   try {
     for (int pass = 1; pass <= maxPasses; pass++) {
@@ -791,6 +946,7 @@ Future<int> _downloadSegment(
       throw DownloadPoolException('Cancelled');
     }
     final file = File(path.join(params.tempDir, '${ts.name}.ts'));
+    final partFile = File('${file.path}.part');
     if (file.existsSync() && file.lengthSync() > 0) {
       if (kDebugMode) {
         print('[DownloadIsolate] Skipped ${ts.name} (already downloaded)');
@@ -814,12 +970,12 @@ Future<int> _downloadSegment(
       if (response.statusCode != 200) {
         throw DownloadPoolException('HTTP ${response.statusCode} downloading ${ts.name}');
       }
-      final sink = file.openWrite();
+      final sink = partFile.openWrite();
       try {
         await for (var chunk in response.stream) {
           if (downloadTaskCancellation[params.taskId] == true) {
             await sink.close();
-            if (file.existsSync()) await file.delete();
+            if (partFile.existsSync()) await partFile.delete();
             throw DownloadPoolException('Cancelled');
           }
           sink.add(chunk);
@@ -833,7 +989,7 @@ Future<int> _downloadSegment(
     final segKey = ts.key ?? params.key;
     final segIv = ts.iv ?? params.iv;
     if (segKey != null) {
-      final bytes = await file.readAsBytes();
+      final bytes = await partFile.readAsBytes();
       final indexStr = ts.name.split('TS_').last;
       final index = int.parse(indexStr);
       final decrypted = _aesDecrypt(
@@ -842,8 +998,12 @@ Future<int> _downloadSegment(
         segKey,
         iv: segIv,
       );
-      await file.writeAsBytes(decrypted);
+      await partFile.writeAsBytes(decrypted, flush: true);
     }
+    if (file.existsSync()) {
+      await file.delete();
+    }
+    await partFile.rename(file.path);
     if (kDebugMode) {
       print('[DownloadIsolate] Successfully downloaded ${ts.name}');
     }
