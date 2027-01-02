@@ -73,17 +73,17 @@ class _Sim {
         turn += 7 * dt;
       case _Phase.crouching:
         sag.step(-2, 620, 34, dt);
-        top.step(pull / 2 - 10.9, 620, 34, dt);
-        height.step(25.8, 620, 34, dt);
+        top.step(pull / 2 - 15, 620, 34, dt);
+        height.step(30, 330, 10, dt);
         swirl += (.22 - swirl) * math.min(1.0, 5 * dt);
         turn += 7 * dt;
       case _Phase.launching:
         sag.step(0, 300, 9, dt);
-        top.v -= 1150 * dt;
+        top.v -= 620 * dt;
         top.x += top.v * dt;
-        height.step(33.6, 420, 22, dt);
+        height.step(30, 330, 10, dt);
         swirl += (.22 - swirl) * math.min(1.0, 5 * dt);
-        turn += 7 * dt;
+        turn += 16 * dt;
     }
   }
 
@@ -143,7 +143,7 @@ class _AnymexRefreshState extends State<AnymexRefresh>
       }
       if (mounted) {
         sim.go(_Phase.launching);
-        await _wait(420);
+        await _wait(550);
       }
     }
   }
