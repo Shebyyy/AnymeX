@@ -1,20 +1,18 @@
 import 'package:anymex/l10n/l10n_extension.dart';
-import 'dart:async';
-import 'package:anymex/controllers/source/source_controller.dart';
-import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/video.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/screens/downloads/model/download_models.dart';
+import 'package:anymex/screens/downloads/widgets/download_server_selector.dart';
 import 'package:anymex/screens/other_features.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    hide Video;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -62,6 +60,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
               mediaTitle: task.mediaTitle,
               isManga: task.isManga,
               extensionName: task.extensionName,
+              displaySourceName: task.displaySourceName,
               poster: poster,
               tasks: [task],
             );
@@ -78,29 +77,94 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
           }
         }
 
+        final retryableCount = tasks
+            .where((t) =>
+                t.isFailed ||
+                t.status == DownloadStatus.awaitingServerSelection)
+            .length;
+        final canPauseAll =
+            tasks.any((t) => t.isDownloading || t.isQueued || t.isRemuxing);
+        final canResumeAll = tasks.any((t) => t.isPaused);
+
         Widget? headerAction;
-        if (totalActiveSpeed > 0) {
-          headerAction = Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: theme.primary.opaque(0.15),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: theme.primary.opaque(0.2)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(HugeIcons.strokeRoundedFlash,
-                    size: 13, color: theme.primary),
-                const SizedBox(width: 5),
-                AnymeXText(
-                  DownloadController.formatSpeed(totalActiveSpeed),
-                  size: 11,
-                  variant: TextVariant.bold,
-                  color: theme.primary,
+        if (tasks.isNotEmpty) {
+          headerAction = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (totalActiveSpeed > 0) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: theme.primary.opaque(0.15),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: theme.primary.opaque(0.2)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(HugeIcons.strokeRoundedFlash,
+                          size: 13, color: theme.primary),
+                      const SizedBox(width: 5),
+                      AnymeXText(
+                        DownloadController.formatSpeed(totalActiveSpeed),
+                        size: 11,
+                        variant: TextVariant.bold,
+                        color: theme.primary,
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 6),
               ],
-            ),
+              if (retryableCount > 0) ...[
+                AnymexOnTap(
+                  onTap: () => _retryAllGroups(groups, controller),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: theme.primary,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: AnymeXText(
+                      context.l10n.downloadsRetryFailedCount(retryableCount),
+                      size: 11,
+                      variant: TextVariant.bold,
+                      color: theme.onPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              if (canPauseAll || canResumeAll)
+                AnymexOnTap(
+                  onTap: () => _toggleAllPause(
+                    groups,
+                    controller,
+                    pause: canPauseAll,
+                  ),
+                  child: Tooltip(
+                    message: canPauseAll
+                        ? context.l10n.downloadsPauseAll
+                        : context.l10n.downloadsResumeAll,
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: theme.surfaceContainerHighest.opaque(0.4),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        canPauseAll
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 16,
+                        color: theme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           );
         }
 
@@ -273,7 +337,9 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                                       borderRadius: BorderRadius.circular(7),
                                     ),
                                     child: AnymeXText(
-                                      group.isManga ? 'Manga' : 'Anime',
+                                      group.isManga
+                                          ? context.l10n.downloadsTypeManga
+                                          : context.l10n.downloadsTypeAnime,
                                       size: 10.5,
                                       variant: TextVariant.bold,
                                       color: group.isManga
@@ -290,7 +356,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                                       borderRadius: BorderRadius.circular(7),
                                     ),
                                     child: AnymeXText(
-                                      group.extensionName,
+                                      group.displaySourceName,
                                       size: 10.5,
                                       color: theme.onSurface.opaque(0.7),
                                     ),
@@ -312,71 +378,119 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                                 ],
                               ),
                               const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: isGroupDownloading
-                                      ? theme.primary.opaque(0.12)
-                                      : (hasPausedOnly
-                                          ? theme.tertiary.opaque(0.12)
-                                          : theme.surfaceContainerHighest
-                                              .opaque(0.3)),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      isGroupDownloading
-                                          ? HugeIcons.strokeRoundedFlash
-                                          : (hasPausedOnly
-                                              ? Icons.pause_circle_rounded
-                                              : (group.tasks
-                                                      .every((t) => t.isQueued)
-                                                  ? Icons.schedule_rounded
-                                                  : (group.tasks.every(
-                                                          (t) => t.isCompleted)
-                                                      ? Icons
-                                                          .check_circle_rounded
-                                                      : Icons.sync_rounded))),
-                                      size: 12,
-                                      color: isGroupDownloading
-                                          ? theme.primary
-                                          : (hasPausedOnly
-                                              ? theme.tertiary
-                                              : theme.onSurface.opaque(0.6)),
+                              Builder(builder: (context) {
+                                final statusParts = <String>[];
+                                if (group.downloadingCount > 0) {
+                                  statusParts.add(
+                                    context.l10n
+                                        .downloadsStatusDownloadingCount(
+                                      group.downloadingCount,
                                     ),
-                                    const SizedBox(width: 4),
-                                    AnymeXText(
-                                      isGroupDownloading
-                                          ? '${DownloadController.formatSpeed(groupAvgSpeed)} avg'
-                                          : (hasPausedOnly
-                                              ? 'Paused'
-                                              : (group.tasks
-                                                      .every((t) => t.isQueued)
-                                                  ? context.l10n.queuedStatus
-                                                  : (group.tasks.every((t) =>
-                                                          t.isCompleted)
-                                                      ? 'Completed'
-                                                      : (group.tasks.any((t) =>
-                                                              t.status ==
-                                                              DownloadStatus
-                                                                  .fetchingServer)
-                                                          ? context.l10n
-                                                              .fetchingServer
-                                                          : 'Active')))),
-                                      size: 11,
-                                      variant: TextVariant.bold,
-                                      color: isGroupDownloading
-                                          ? theme.primary
-                                          : (hasPausedOnly
-                                              ? theme.tertiary
-                                              : theme.onSurface.opaque(0.7)),
+                                  );
+                                }
+                                if (group.pausedCount > 0) {
+                                  statusParts.add(
+                                    context.l10n.downloadsStatusPausedCount(
+                                      group.pausedCount,
                                     ),
-                                  ],
-                                ),
-                              ),
+                                  );
+                                }
+                                if (group.failedCount > 0) {
+                                  statusParts.add(
+                                    context.l10n.downloadsStatusFailedCount(
+                                      group.failedCount,
+                                    ),
+                                  );
+                                }
+                                if (group.needsServerCount > 0) {
+                                  statusParts.add(
+                                    context.l10n
+                                        .downloadsStatusNeedsServerCount(
+                                      group.needsServerCount,
+                                    ),
+                                  );
+                                }
+                                final groupSummaryText = isGroupDownloading
+                                    ? '${DownloadController.formatSpeed(groupAvgSpeed)} avg'
+                                    : (statusParts.isNotEmpty
+                                        ? statusParts.join(' · ')
+                                        : (group.tasks
+                                                .every((t) => t.isQueued)
+                                            ? context.l10n.queuedStatus
+                                            : (group.tasks
+                                                    .every((t) => t.isCompleted)
+                                                ? context.l10n
+                                                    .downloadsStatusCompleted
+                                                : (group.tasks.any((t) =>
+                                                        t.status ==
+                                                        DownloadStatus
+                                                            .fetchingServer)
+                                                    ? context
+                                                        .l10n.fetchingServer
+                                                    : context.l10n
+                                                        .downloadsStatusIdle))));
+                                final summaryColor = isGroupDownloading
+                                    ? theme.primary
+                                    : (group.failedCount > 0
+                                        ? theme.error
+                                        : (group.needsServerCount > 0 ||
+                                                hasPausedOnly
+                                            ? theme.tertiary
+                                            : theme.onSurface.opaque(0.7)));
+                                final summaryIcon = isGroupDownloading
+                                    ? HugeIcons.strokeRoundedFlash
+                                    : (group.failedCount > 0
+                                        ? Icons.error_outline_rounded
+                                        : (group.needsServerCount > 0
+                                            ? Icons.dns_rounded
+                                            : (hasPausedOnly
+                                                ? Icons.pause_circle_rounded
+                                                : (group.tasks.every(
+                                                        (t) => t.isQueued)
+                                                    ? Icons.schedule_rounded
+                                                    : (group.tasks.every((t) =>
+                                                            t.isCompleted)
+                                                        ? Icons
+                                                            .check_circle_rounded
+                                                        : Icons
+                                                            .sync_rounded)))));
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: isGroupDownloading
+                                        ? theme.primary.opaque(0.12)
+                                        : (group.failedCount > 0
+                                            ? theme.error.opaque(0.12)
+                                            : (group.needsServerCount > 0 ||
+                                                    hasPausedOnly
+                                                ? theme.tertiary.opaque(0.12)
+                                                : theme.surfaceContainerHighest
+                                                    .opaque(0.3))),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        summaryIcon,
+                                        size: 12,
+                                        color: summaryColor,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: AnymeXText(
+                                          groupSummaryText,
+                                          size: 11,
+                                          variant: TextVariant.bold,
+                                          color: summaryColor,
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
                             ],
                           ),
                         ),
@@ -387,6 +501,27 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                if (group.canRetryAny) ...[
+                                  Tooltip(
+                                    message: context.l10n.downloadsRetryFailed,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () =>
+                                          _retryGroupFailed(group, controller),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: theme.tertiaryContainer
+                                              .opaque(0.45),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(Icons.refresh_rounded,
+                                            size: 16, color: theme.tertiary),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
                                 if (group.canPauseAny)
                                   GestureDetector(
                                     behavior: HitTestBehavior.opaque,
@@ -419,11 +554,38 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                                           size: 16, color: theme.primary),
                                     ),
                                   ),
+                                if (group.failedCount > 0) ...[
+                                  const SizedBox(width: 6),
+                                  AnymeXPopupMenuButton<String>(
+                                    items: [
+                                      AnymeXMenuItem<String>(
+                                        value: 'clear_failed',
+                                        title: context.l10n.downloadsClearFailed(
+                                            group.failedCount),
+                                        leadingIcon: Icons.delete_sweep_rounded,
+                                        isDestructive: true,
+                                        onTap: () => _clearGroupFailed(
+                                            group, controller),
+                                      ),
+                                    ],
+                                    child: Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: theme.surfaceContainerHighest
+                                            .opaque(0.4),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(Icons.more_vert_rounded,
+                                          size: 16,
+                                          color: theme.onSurface.opaque(0.75)),
+                                    ),
+                                  ),
+                                ],
                                 const SizedBox(width: 6),
                                 GestureDetector(
                                   behavior: HitTestBehavior.opaque,
                                   onTap: () =>
-                                      _cancelGroup(group, controller),
+                                      _confirmCancelGroup(context, group, controller),
                                   child: Container(
                                     padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
@@ -455,9 +617,13 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
-                        value: group.averageProgress > 0
-                            ? group.averageProgress
-                            : null,
+                        value: (isGroupDownloading ||
+                                    group.tasks.any((t) =>
+                                        t.status ==
+                                        DownloadStatus.fetchingServer)) &&
+                                group.averageProgress == 0
+                            ? null
+                            : group.averageProgress,
                         backgroundColor:
                             theme.surfaceContainerHighest.opaque(0.4),
                         valueColor: AlwaysStoppedAnimation(
@@ -556,15 +722,15 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
       statusIcon = Icons.pause_circle_rounded;
     } else if (task.isCompleted) {
       statusColor = Colors.green.shade400;
-      statusLabel = 'Completed';
+      statusLabel = context.l10n.downloadsStatusCompleted;
       statusIcon = Icons.check_circle_rounded;
     } else if (task.isFailed) {
       statusColor = theme.error;
-      statusLabel = 'Failed';
+      statusLabel = context.l10n.downloadsStatusFailed;
       statusIcon = Icons.error_outline_rounded;
     } else if (task.isCancelled) {
       statusColor = theme.onSurface.opaque(0.4);
-      statusLabel = 'Cancelled';
+      statusLabel = context.l10n.downloadsStatusCancelled;
       statusIcon = Icons.cancel_outlined;
     }
 
@@ -602,17 +768,21 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                     ),
                     if (task.qualityOrStatus.isNotEmpty) ...[
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: theme.primaryContainer.opaque(0.25),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: AnymeXText(
-                          task.qualityOrStatus,
-                          size: 10,
-                          color: theme.primary,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 132),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: theme.primaryContainer.opaque(0.25),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: AnymeXText(
+                            task.qualityOrStatus,
+                            size: 10,
+                            maxLines: 1,
+                            color: theme.primary,
+                          ),
                         ),
                       ),
                     ],
@@ -764,43 +934,86 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
               if (!task.isManga &&
                   task.status == DownloadStatus.awaitingServerSelection) ...[
                 const SizedBox(width: 6),
-                GestureDetector(
-                  onTap: () => _showManualServerSelection(
-                      context, task.originalTask!,
-                      preloadedServers:
-                          task.originalTask!.availableServers),
+                AnymexOnTap(
+                  onTap: () => controller.retryTask(task.taskId),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: theme.surfaceContainerHighest.opaque(0.5),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: AnymeXText(
+                      context.l10n.retry,
+                      size: 10.5,
+                      color: theme.onSurface,
+                      variant: TextVariant.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                AnymexOnTap(
+                  onTap: () => _showManualServerSelection(
+                    context,
+                    task.originalTask!,
+                    preloadedServers: task.originalTask!.availableServers,
+                  ),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: theme.tertiaryContainer,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: AnymeXText(context.l10n.selectServer,
-                        size: 10.5,
-                        color: theme.onTertiaryContainer,
-                        variant: TextVariant.bold),
+                    child: AnymeXText(
+                      context.l10n.selectServer,
+                      size: 10.5,
+                      color: theme.onTertiaryContainer,
+                      variant: TextVariant.bold,
+                    ),
                   ),
                 ),
-              ] else if (task.isFailed &&
-                  !task.isManga &&
-                  (task.errorMessage?.contains('matching quality') ??
-                      false)) ...[
+              ] else if (task.isFailed) ...[
+                if (!task.isManga) ...[
+                  const SizedBox(width: 6),
+                  AnymexOnTap(
+                    onTap: () => _showManualServerSelection(
+                      context,
+                      task.originalTask!,
+                      preloadedServers: task.originalTask!.availableServers,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: theme.surfaceContainerHighest.opaque(0.5),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: AnymeXText(
+                        context.l10n.selectServer,
+                        size: 10.5,
+                        color: theme.onSurface,
+                        variant: TextVariant.bold,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 6),
-                GestureDetector(
-                  onTap: () => _showManualServerSelection(
-                      context, task.originalTask!),
+                AnymexOnTap(
+                  onTap: () => controller.retryTask(task.taskId),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: theme.primary,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: AnymeXText(context.l10n.selectServer,
-                        size: 10.5,
-                        color: theme.onPrimary,
-                        variant: TextVariant.bold),
+                    child: AnymeXText(
+                      context.l10n.retry,
+                      size: 10.5,
+                      color: theme.onPrimary,
+                      variant: TextVariant.bold,
+                    ),
                   ),
                 ),
               ],
@@ -837,6 +1050,73 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
     }
   }
 
+  void _toggleAllPause(
+    List<_MediaDownloadGroup> groups,
+    DownloadController controller, {
+    required bool pause,
+  }) {
+    for (final group in groups) {
+      for (final task in group.tasks) {
+        if (pause) {
+          if (task.isDownloading || task.isQueued || task.isRemuxing) {
+            controller.pauseDownload(task.taskId);
+          }
+        } else {
+          if (task.isPaused) {
+            controller.resumeDownload(task.taskId);
+          }
+        }
+      }
+    }
+  }
+
+  void _retryGroupFailed(
+      _MediaDownloadGroup group, DownloadController controller) {
+    final ids = group.tasks
+        .where((t) =>
+            t.isFailed || t.status == DownloadStatus.awaitingServerSelection)
+        .map((t) => t.taskId)
+        .toList();
+    if (ids.isEmpty) return;
+    controller.retryFailedTasks(ids, isManga: group.isManga);
+  }
+
+  void _retryAllGroups(
+    List<_MediaDownloadGroup> groups,
+    DownloadController controller,
+  ) {
+    for (final group in groups) {
+      _retryGroupFailed(group, controller);
+    }
+  }
+
+  void _clearGroupFailed(
+      _MediaDownloadGroup group, DownloadController controller) {
+    final ids =
+        group.tasks.where((t) => t.isFailed).map((t) => t.taskId).toList();
+    if (ids.isEmpty) return;
+    controller.cancelAndRemoveTasks(ids, isManga: group.isManga);
+  }
+
+  void _confirmCancelGroup(
+    BuildContext context,
+    _MediaDownloadGroup group,
+    DownloadController controller,
+  ) {
+    final hasProgress = group.tasks.any((t) => t.progress > 0);
+    if (group.tasks.length <= 1 && !hasProgress) {
+      _cancelGroup(group, controller);
+      return;
+    }
+    AnymeXDialog(
+      title: context.l10n.downloadsCancelGroupTitle(group.tasks.length),
+      message: context.l10n.downloadsCancelGroupMessage(group.mediaTitle),
+      confirmText: context.l10n.downloadsCancelAll,
+      cancelText: context.l10n.downloadsKeep,
+      onConfirm: () => _cancelGroup(group, controller),
+    ).show(context);
+  }
+
   void _cancelGroup(_MediaDownloadGroup group, DownloadController controller) {
     setState(() {
       _collapsedGroupKeys.remove(group.key);
@@ -862,180 +1142,31 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
     ActiveDownloadTask task, {
     List<Video>? preloadedServers,
   }) {
-    if (preloadedServers != null && preloadedServers.isNotEmpty) {
-      _showServerSheet(context, task, preloadedServers);
+    final controller = Get.find<DownloadController>();
+    final source = controller.resolveTaskSource(task);
+    final hasPreloaded =
+        preloadedServers != null && preloadedServers.isNotEmpty;
+
+    if (source == null && !hasPreloaded) {
+      snackBar(context.l10n.sourceNotFound(task.resolvedSourceName));
       return;
     }
 
-    final sourceController = Get.find<SourceController>();
-    final allSources = [
-      ...sourceController.installedExtensions,
-      ...sourceController.installedMangaExtensions,
-    ];
-    final source =
-        DownloadController.findMatchingSource(allSources, task.extensionName);
-
-    if (source == null) {
-      snackBar(context.l10n.sourceNotFound(task.extensionName.toString()));
-      return;
-    }
-
-    final deEpisode = XEpisode(
-      episodeNumber: task.episode.number,
-      url: task.episode.link,
-      sortMap: task.episode.sortMap.isEmpty ? null : task.episode.sortMap,
-    );
-    final videoStream = source.methods.getVideoListStream(deEpisode);
-
-    AnymeXSheet.custom(
-      Builder(
-        builder: (ctx) {
-          if (videoStream != null) {
-            final List<Video> streamServers = [];
-            bool streamDone = false;
-            StreamSubscription? sub;
-
-            return StatefulBuilder(
-              builder: (sheetCtx, setSheetState) {
-                sub ??= videoStream.listen(
-                  (v) {
-                    final video = Video.fromVideo(v);
-                    setSheetState(() => streamServers.add(video));
-                  },
-                  onDone: () => setSheetState(() => streamDone = true),
-                  onError: (_) => setSheetState(() => streamDone = true),
-                );
-
-                return _buildServerSheetContent(
-                  context: sheetCtx,
-                  servers: streamServers,
-                  isLoading: !streamDone,
-                  task: task,
-                );
-              },
-            );
-          } else {
-            return FutureBuilder<List<Video>>(
-              future: source.methods
-                  .getVideoList(deEpisode)
-                  .then((list) => list.map((v) => Video.fromVideo(v)).toList()),
-              builder: (futureCtx, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const SizedBox(
-                    height: 240,
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                return _buildServerSheetContent(
-                  context: futureCtx,
-                  servers: snapshot.data ?? [],
-                  isLoading: false,
-                  task: task,
-                );
-              },
-            );
-          }
-        },
-      ),
+    DownloadServerSelector.show(
       context,
-      showDragHandle: true,
-    );
-  }
-
-  void _showServerSheet(
-    BuildContext context,
-    ActiveDownloadTask task,
-    List<Video> servers,
-  ) {
-    AnymeXSheet.custom(
-      _buildServerSheetContent(
-        context: context,
-        servers: servers,
-        isLoading: false,
-        task: task,
-      ),
-      context,
-      showDragHandle: true,
-    );
-  }
-
-  Widget _buildServerSheetContent({
-    required BuildContext context,
-    required List<Video> servers,
-    required bool isLoading,
-    required ActiveDownloadTask task,
-  }) {
-    final theme = context.colors;
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnymeXText(context.l10n.selectServer,
-                    variant: TextVariant.bold, size: 18),
-                if (isLoading) ...[
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: theme.primary,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (servers.isEmpty && isLoading)
-            const SizedBox(
-              height: 180,
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (servers.isEmpty && !isLoading)
-            SizedBox(
-              height: 180,
-              child: Center(
-                child: AnymeXText(context.l10n.noServersFound,
-                    color: theme.onSurface.opaque(0.5)),
-              ),
-            )
-          else
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: servers.length,
-                itemBuilder: (context, index) {
-                  final server = servers[index];
-                  return ListTile(
-                    leading: Icon(Icons.dns_rounded, color: theme.primary),
-                    title: AnymeXText(
-                        server.quality ?? context.l10n.unknownQuality,
-                        variant: TextVariant.semiBold),
-                    subtitle: AnymeXText(
-                      server.originalUrl ?? server.url ?? '',
-                      size: 12,
-                      maxLines: 1,
-                    ),
-                    onTap: () {
-                      Get.find<DownloadController>()
-                          .manualSelectServerForTask(task, server);
-                      Navigator.pop(context);
-                    },
-                  );
-                },
-              ),
-            ),
-          const SizedBox(height: 12),
-        ],
-      ),
+      episodes: [task.episode],
+      source: source,
+      media: task.media ?? OfflineMedia(name: task.mediaTitle),
+      initialServers: hasPreloaded ? preloadedServers : null,
+      skipPermissionCheck: true,
+      confirmLabel: context.l10n.downloadsSelectServerConfirm,
+      onServerSelected: (video, selectedAudios) async {
+        await controller.manualSelectServerForTask(
+          task,
+          video,
+          selectedAudios: selectedAudios,
+        );
+      },
     );
   }
 }
@@ -1045,6 +1176,7 @@ class _MediaDownloadGroup {
   final String mediaTitle;
   final bool isManga;
   final String extensionName;
+  final String displaySourceName;
   final String? poster;
   final List<_UnifiedTask> tasks;
 
@@ -1053,6 +1185,7 @@ class _MediaDownloadGroup {
     required this.mediaTitle,
     required this.isManga,
     required this.extensionName,
+    required this.displaySourceName,
     this.poster,
     required this.tasks,
   });
@@ -1068,10 +1201,14 @@ class _MediaDownloadGroup {
   int get pausedCount => tasks.where((t) => t.isPaused).length;
   int get completedCount => tasks.where((t) => t.isCompleted).length;
   int get failedCount => tasks.where((t) => t.isFailed).length;
+  int get needsServerCount => tasks
+      .where((t) => t.status == DownloadStatus.awaitingServerSelection)
+      .length;
 
-  bool get canPauseAny => tasks
-      .any((t) => t.isDownloading || t.isQueued || t.isRemuxing);
+  bool get canPauseAny =>
+      tasks.any((t) => t.isDownloading || t.isQueued || t.isRemuxing);
   bool get canResumeAny => tasks.any((t) => t.isPaused);
+  bool get canRetryAny => failedCount > 0 || needsServerCount > 0;
 }
 
 class _UnifiedTask {
@@ -1080,6 +1217,7 @@ class _UnifiedTask {
   final String taskId;
   final String mediaTitle;
   final String extensionName;
+  final String displaySourceName;
   final String displayId;
   final double progress;
   final String? errorMessage;
@@ -1102,6 +1240,7 @@ class _UnifiedTask {
         taskId = task.taskId,
         mediaTitle = task.mediaTitle,
         extensionName = task.extensionName,
+        displaySourceName = task.resolvedSourceName,
         displayId = task.episodeDisplayId,
         progress = task.progress,
         errorMessage = task.errorMessage,
@@ -1123,6 +1262,7 @@ class _UnifiedTask {
         taskId = task.taskId,
         mediaTitle = task.mediaTitle,
         extensionName = task.extensionName,
+        displaySourceName = task.extensionName,
         displayId = task.chapterDisplay,
         progress = task.progress,
         errorMessage = task.errorMessage,

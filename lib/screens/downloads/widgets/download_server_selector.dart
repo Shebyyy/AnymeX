@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/screens/downloads/model/download_models.dart';
 import 'package:anymex/database/isar_models/episode.dart';
+import 'package:anymex/database/isar_models/track.dart' as hive;
 import 'package:anymex/database/isar_models/video.dart' as hive;
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -23,26 +24,43 @@ import 'package:hugeicons/hugeicons.dart';
 
 class DownloadServerSelector extends StatefulWidget {
   final List<Episode> episodes;
-  final Source source;
+  final Source? source;
   final OfflineMedia media;
   final bool isFromMetadataPage;
+  final List<hive.Video>? initialServers;
+  final Future<void> Function(
+    hive.Video video,
+    List<hive.Track>? selectedAudios,
+  )? onServerSelected;
+  final String? confirmLabel;
 
   const DownloadServerSelector({
     super.key,
     required this.episodes,
-    required this.source,
+    this.source,
     required this.media,
     this.isFromMetadataPage = true,
+    this.initialServers,
+    this.onServerSelected,
+    this.confirmLabel,
   });
 
   static Future<bool> show(
     BuildContext context, {
     required List<Episode> episodes,
-    required Source source,
+    Source? source,
     required OfflineMedia media,
     bool isFromMetadataPage = true,
+    List<hive.Video>? initialServers,
+    Future<void> Function(
+      hive.Video video,
+      List<hive.Track>? selectedAudios,
+    )? onServerSelected,
+    String? confirmLabel,
+    bool skipPermissionCheck = false,
   }) async {
-    if (!await DownloadPermissionDialog.checkAndPrompt(context)) {
+    if (!skipPermissionCheck &&
+        !await DownloadPermissionDialog.checkAndPrompt(context)) {
       return false;
     }
     if (!context.mounted) return false;
@@ -52,6 +70,9 @@ class DownloadServerSelector extends StatefulWidget {
         source: source,
         media: media,
         isFromMetadataPage: isFromMetadataPage,
+        initialServers: initialServers,
+        onServerSelected: onServerSelected,
+        confirmLabel: confirmLabel,
       ),
       context,
       showDragHandle: true,
@@ -85,7 +106,14 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
   @override
   void initState() {
     super.initState();
-    _fetchServers();
+    final preloaded = widget.initialServers;
+    if (preloaded != null && preloaded.isNotEmpty) {
+      _servers.assignAll(preloaded);
+      _selectQuality(preloaded.first.quality ?? 'Unknown');
+      _isLoading.value = false;
+    } else {
+      _fetchServers();
+    }
   }
 
   @override
@@ -93,12 +121,18 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
     _isDisposed = true;
     _streamSubscription?.cancel();
     if (_cancelToken != null) {
-      widget.source.cancelRequest(_cancelToken!);
+      widget.source?.cancelRequest(_cancelToken!);
     }
     super.dispose();
   }
 
   Future<void> _fetchServers() async {
+    final source = widget.source;
+    if (source == null) {
+      _isLoading.value = false;
+      _errorMsg.value = Get.context!.l10n.noServersAvailable;
+      return;
+    }
     _isLoading.value = true;
     _errorMsg.value = null;
     _servers.clear();
@@ -118,7 +152,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
           'dl_scrape_${DateTime.now().millisecondsSinceEpoch}_${firstEp.number}';
       _cancelToken = token;
 
-      final videoStream = widget.source.methods.getVideoListStream(deEpisode,
+      final videoStream = source.methods.getVideoListStream(deEpisode,
           parameters: SourceParams(cancelToken: token));
 
       if (videoStream != null) {
@@ -132,7 +166,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
             if (!exists) {
               _servers.add(nextVideo);
               if (_selectedQuality.value == null) {
-                _selectedQuality.value = nextVideo.quality;
+                _selectQuality(nextVideo.quality ?? 'Unknown');
               }
             }
           },
@@ -145,7 +179,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
           },
         );
       } else {
-        final rawVideos = await widget.source.methods.getVideoList(deEpisode,
+        final rawVideos = await source.methods.getVideoList(deEpisode,
             parameters: SourceParams(cancelToken: token));
         final vids = rawVideos.map((v) => hive.Video.fromVideo(v)).toList();
         _servers.value = vids;
@@ -166,12 +200,32 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
     if (_selectedQuality.value == null) return;
 
     if (_cancelToken != null) {
-      widget.source.cancelRequest(_cancelToken!);
+      widget.source?.cancelRequest(_cancelToken!);
     }
 
     final selectedVideo = _servers
         .firstWhereOrNull((v) => v.quality == _selectedQuality.value);
-    final videoUrl = selectedVideo?.url ?? selectedVideo?.originalUrl ?? '';
+    if (selectedVideo == null) return;
+
+    final availableAudios = selectedVideo.audios ?? const [];
+    final chosenAudios = widget.episodes.length == 1 && availableAudios.isNotEmpty
+        ? [
+            for (final idx in _selectedAudioIndices)
+              if (idx >= 0 && idx < availableAudios.length) availableAudios[idx],
+          ]
+        : null;
+
+    if (widget.onServerSelected != null) {
+      if (!context.mounted) return;
+      Navigator.pop(context, true);
+      await widget.onServerSelected!(selectedVideo, chosenAudios);
+      return;
+    }
+
+    final source = widget.source;
+    if (source == null) return;
+
+    final videoUrl = selectedVideo.url ?? selectedVideo.originalUrl ?? '';
     final isTorrent = isTorrentUrl(videoUrl);
     String? finalVideoUrl = widget.episodes.length == 1 ? videoUrl : null;
 
@@ -208,24 +262,16 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
     if (!context.mounted) return;
     Navigator.pop(context, true);
 
-    final availableAudios = selectedVideo?.audios ?? const [];
-    final chosenAudios = widget.episodes.length == 1 && availableAudios.isNotEmpty
-        ? [
-            for (final idx in _selectedAudioIndices)
-              if (idx >= 0 && idx < availableAudios.length) availableAudios[idx],
-          ]
-        : null;
-
     await downloadController.enqueueDownloadBatch(
       episodes: widget.episodes,
-      source: widget.source,
+      source: source,
       media: widget.media,
       preferredQuality: _selectedQuality.value!,
       firstEpisodeVideoUrl: finalVideoUrl,
       firstEpisodeHeaders:
-          widget.episodes.length == 1 ? selectedVideo?.headers : null,
+          widget.episodes.length == 1 ? selectedVideo.headers : null,
       firstEpisodeSubtitles:
-          widget.episodes.length == 1 ? selectedVideo?.subtitles : null,
+          widget.episodes.length == 1 ? selectedVideo.subtitles : null,
       firstEpisodeAudios: chosenAudios,
       isFromMetadataPage: widget.isFromMetadataPage,
     );
@@ -278,7 +324,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                     size: 16),
                 AnymeXText(
                   context.l10n.autoMatchedForBatch(
-                    '${widget.source.name ?? 'Unknown'}${widget.source.lang != null && widget.source.lang!.isNotEmpty ? ' (${completeLanguageName(widget.source.lang!)})' : ''}',
+                    '${widget.source?.name ?? 'Unknown'}${widget.source?.lang != null && widget.source!.lang!.isNotEmpty ? ' (${completeLanguageName(widget.source!.lang!)})' : ''}',
                   ),
                   size: 12,
                   color: theme.onSurface.opaque(0.5),
@@ -595,7 +641,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
             children: [
               if (audios.isNotEmpty) ...[
                 AnymeXText(
-                  'Audio tracks to download',
+                  context.l10n.downloadsAudioTracksLabel,
                   size: 12,
                   variant: TextVariant.semiBold,
                   color: theme.onSurfaceVariant,
@@ -650,7 +696,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                   Expanded(
                     child: AnymeXText(
                       canDownload
-                          ? '${context.l10n.downloadEpsCount(widget.episodes.length)} · ${_selectedQuality.value}'
+                          ? '${widget.confirmLabel ?? context.l10n.downloadEpsCount(widget.episodes.length)} · ${_selectedQuality.value}'
                           : context.l10n.loadingServersEllipsis,
                       size: 14,
                       variant: TextVariant.semiBold,

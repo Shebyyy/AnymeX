@@ -25,7 +25,6 @@ import 'package:anymex/database/isar_models/video.dart' as hive;
 import 'package:anymex/models/Media/media.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
@@ -286,6 +285,26 @@ class DownloadController extends GetxController {
         .toLowerCase()
         .startsWith(
             MediaDownloader.sanitizePathSegment(s.name ?? '').toLowerCase()));
+  }
+
+  Source? resolveTaskSource(ActiveDownloadTask task) {
+    final sourceController = Get.find<SourceController>();
+    final allSources = [
+      ...sourceController.installedExtensions,
+      ...sourceController.installedMangaExtensions,
+    ];
+    final candidates = <String>[
+      if (task.sourceName?.trim().isNotEmpty == true) task.sourceName!.trim(),
+      if (task.episode.source?.trim().isNotEmpty == true)
+        task.episode.source!.trim(),
+      if (task.extensionName.trim().isNotEmpty) task.extensionName.trim(),
+    ];
+    for (final candidate in candidates) {
+      if (candidate.toLowerCase() == 'anymex') continue;
+      final match = findMatchingSource(allSources, candidate);
+      if (match != null) return match;
+    }
+    return null;
   }
 
   ActiveDownloadTask? getActiveEpisodeTask({
@@ -948,10 +967,15 @@ class DownloadController extends GetxController {
       episode.source = source.name!.trim();
     }
 
+    final resolvedSourceLabel = (source.lang ?? '').isNotEmpty
+        ? '${source.name ?? 'unknown'} (${completeLanguageName(source.lang!)})'
+        : (source.name ?? 'unknown');
+
     final placeholder = ActiveDownloadTask(
       taskId: taskId,
       mediaTitle: sanitizedTitle,
       extensionName: sanitizedExt,
+      sourceName: resolvedSourceLabel,
       episode: episode,
       videoUrl: videoUrl ?? '',
       videoQuality: preferredQuality,
@@ -1029,6 +1053,7 @@ class DownloadController extends GetxController {
     try {
       hive.Video? chosenVideo;
       if (task.videoUrl.isEmpty) {
+        source ??= resolveTaskSource(task);
         if (source == null) {
           task.status = DownloadStatus.failed;
           task.errorMessage = Get.context!.l10n.sourceNotFoundResumingScrape;
@@ -1766,15 +1791,18 @@ class DownloadController extends GetxController {
         activeMangaTasks.firstWhereOrNull((t) => t.taskId == taskId);
 
     if (task != null) {
+      task.errorMessage = null;
       task.status = DownloadStatus.queued;
       activeTasks.refresh();
       await _runs[taskId];
       if (task.status != DownloadStatus.queued) return;
       _scrapeQueue.removeWhere((r) => r.task.taskId == taskId);
+      final source = resolveTaskSource(task);
       _activeTaskCount++;
-      _runs[taskId] = _runEpisodeDownload(task: task)
+      _runs[taskId] = _runEpisodeDownload(task: task, source: source)
           .whenComplete(_processScrapeQueue);
     } else if (mangaTask != null) {
+      mangaTask.errorMessage = null;
       mangaTask.status = MangaDownloadStatus.queued;
       activeMangaTasks.refresh();
       final source = findMatchingSource(
@@ -1787,6 +1815,31 @@ class DownloadController extends GetxController {
 
     _saveActiveTasks();
     _saveMangaActiveTasks();
+  }
+
+  Future<void> retryTask(String taskId) async {
+    await resumeDownload(taskId);
+  }
+
+  Future<void> retryFailedTasks(List<String> taskIds,
+      {required bool isManga}) async {
+    for (final id in taskIds) {
+      if (!isManga) {
+        final task = activeTasks.firstWhereOrNull((t) => t.taskId == id);
+        if (task != null &&
+            (task.status == DownloadStatus.failed ||
+                task.status == DownloadStatus.awaitingServerSelection)) {
+          await resumeDownload(id);
+        }
+      } else {
+        final mangaTask =
+            activeMangaTasks.firstWhereOrNull((t) => t.taskId == id);
+        if (mangaTask != null &&
+            mangaTask.status == MangaDownloadStatus.failed) {
+          await resumeDownload(id);
+        }
+      }
+    }
   }
 
   Future<void> cancelDownload(String taskId) async {
@@ -1811,13 +1864,7 @@ class DownloadController extends GetxController {
       final taskInActive =
           activeTasks.firstWhereOrNull((t) => t.taskId == taskId);
       if (taskInActive != null) {
-        final source = findMatchingSource(
-                Get.find<SourceController>().installedExtensions,
-                taskInActive.extensionName) ??
-            findMatchingSource(
-                Get.find<SourceController>().installedMangaExtensions,
-                taskInActive.extensionName);
-        source?.cancelRequest(token);
+        resolveTaskSource(taskInActive)?.cancelRequest(token);
       }
       _scrapeTokens.remove(taskId);
     }
@@ -1858,13 +1905,7 @@ class DownloadController extends GetxController {
           final taskInActive =
               activeTasks.firstWhereOrNull((t) => t.taskId == id);
           if (taskInActive != null) {
-            final source = findMatchingSource(
-                    Get.find<SourceController>().installedExtensions,
-                    taskInActive.extensionName) ??
-                findMatchingSource(
-                    Get.find<SourceController>().installedMangaExtensions,
-                    taskInActive.extensionName);
-            source?.cancelRequest(token);
+            resolveTaskSource(taskInActive)?.cancelRequest(token);
           }
           _scrapeTokens.remove(id);
         }
@@ -3302,63 +3343,29 @@ class DownloadController extends GetxController {
           .toList();
 
   Future<void> manualSelectServerForTask(
-      ActiveDownloadTask task, hive.Video selectedVideo) async {
+    ActiveDownloadTask task,
+    hive.Video selectedVideo, {
+    List<hive.Track>? selectedAudios,
+  }) async {
     task.videoUrl = selectedVideo.url ?? selectedVideo.originalUrl ?? '';
     task.videoHeaders = selectedVideo.headers ?? {};
+    task.videoQuality = selectedVideo.quality ?? task.videoQuality;
+    task.subtitles = selectedVideo.subtitles;
+    task.audios = selectedAudios ?? selectedVideo.audios;
+    task.availableServers = null;
+    task.errorMessage = null;
     task.status = DownloadStatus.queued;
-
-    if (selectedVideo.subtitles != null &&
-        selectedVideo.subtitles!.isNotEmpty) {
-      await _downloadSubtitles(task, selectedVideo.subtitles!);
-    }
 
     activeTasks.refresh();
     _saveActiveTasks();
 
-    _runEpisodeDownload(task: task);
-  }
-
-  Future<void> _downloadSubtitles(
-      ActiveDownloadTask task, List<hive.Track> subs) async {
-    try {
-      final root = await _getRootDir();
-      final mediaDir = await DownloadPaths.resolveTargetTitleDir(
-        rootPath: root.path,
-        mediaType: 'Anime',
-        title: task.mediaTitle,
-        extensionName: task.extensionName,
-        mediaId: task.media?.mediaId,
-      );
-      final epStem = 'Episode_${DownloadPaths.sanitizeSegment(task.episode.number)}';
-
-      final localSubs = <hive.Track>[];
-      for (final sub in subs) {
-        if (sub.file == null || sub.file!.isEmpty) continue;
-
-        try {
-          final ext = MediaDownloader.getSubtitleExtension(sub.file!);
-          final safeLabel =
-              DownloadPaths.sanitizeSegment(sub.label ?? 'Unknown');
-          final fileName = '$epStem.$safeLabel$ext';
-          final filePath = p.join(mediaDir.dirPath, fileName);
-          final response = await http.get(Uri.parse(sub.file!));
-          if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-            await File(filePath).writeAsBytes(response.bodyBytes);
-            localSubs.add(hive.Track(
-              file: filePath,
-              label: sub.label,
-            ));
-          }
-        } catch (e) {
-          debugPrint('Error downloading subtitle ${sub.label}: $e');
-        }
-      }
-      if (localSubs.isNotEmpty) {
-        task.subtitles = localSubs;
-      }
-    } catch (e) {
-      debugPrint('Error creating subtitle directory: $e');
-    }
+    await _runs[task.taskId];
+    if (task.status != DownloadStatus.queued) return;
+    _scrapeQueue.removeWhere((r) => r.task.taskId == task.taskId);
+    final source = resolveTaskSource(task);
+    _activeTaskCount++;
+    _runs[task.taskId] = _runEpisodeDownload(task: task, source: source)
+        .whenComplete(_processScrapeQueue);
   }
 
   Future<List<ConvertibleEpisode>> findConvertibleEpisodes({

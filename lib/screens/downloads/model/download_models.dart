@@ -42,6 +42,7 @@ class ActiveDownloadTask {
   String taskId;
   String mediaTitle;
   String extensionName;
+  String? sourceName;
   Episode episode;
   String videoUrl;
   String videoQuality;
@@ -60,6 +61,7 @@ class ActiveDownloadTask {
     required this.taskId,
     required this.mediaTitle,
     required this.extensionName,
+    this.sourceName,
     required this.episode,
     required this.videoUrl,
     required this.videoQuality,
@@ -75,10 +77,20 @@ class ActiveDownloadTask {
     this.media,
   });
 
+  String get resolvedSourceName {
+    final stored = sourceName?.trim() ?? '';
+    if (stored.isNotEmpty) return stored;
+    final epSource = episode.source?.trim() ?? '';
+    if (epSource.isNotEmpty) return epSource;
+    return extensionName;
+  }
+
   Map<String, dynamic> toJson() => {
         'taskId': taskId,
         'mediaTitle': mediaTitle,
         'extensionName': extensionName,
+        if (sourceName != null && sourceName!.isNotEmpty)
+          'sourceName': sourceName,
         'episode': episode.toJson(),
         'videoUrl': videoUrl,
         'videoQuality': videoQuality,
@@ -98,6 +110,7 @@ class ActiveDownloadTask {
         taskId: json['taskId'] as String? ?? '',
         mediaTitle: json['mediaTitle'] as String? ?? '',
         extensionName: json['extensionName'] as String? ?? '',
+        sourceName: json['sourceName'] as String?,
         episode: Episode.fromJson(json['episode'] as Map<String, dynamic>),
         videoUrl: json['videoUrl'] as String? ?? '',
         videoQuality: json['videoQuality'] as String? ?? '',
@@ -120,9 +133,20 @@ class ActiveDownloadTask {
       );
 
   String get episodeDisplayId {
-    final title = episode.title;
-    if (title != null && title.isNotEmpty) {
-      return Get.context!.l10n.epDotTitle(episode.number, title);
+    final rawTitle = episode.title?.trim() ?? '';
+    if (rawTitle.isNotEmpty) {
+      final numPattern = RegExp.escape(episode.number);
+      final cleaned = rawTitle
+          .replaceFirst(
+            RegExp(
+              '^(?:episode|ep\\.?)\\s*$numPattern(?:\\s*[:\\-\\u00b7]\\s*|\\s+)',
+              caseSensitive: false,
+            ),
+            '',
+          )
+          .trim();
+      final displayTitle = cleaned.isNotEmpty ? cleaned : rawTitle;
+      return Get.context!.l10n.epDotTitle(episode.number, displayTitle);
     }
     return 'Episode ${episode.number}';
   }

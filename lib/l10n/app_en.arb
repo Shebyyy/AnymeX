@@ -9588,5 +9588,84 @@
   },
   "ffmpegReasonCover": "cover",
   "ffmpegReasonMetadata": "metadata",
-  "ffmpegReasonCustom": "Custom FFmpeg"
+  "ffmpegReasonCustom": "Custom FFmpeg",
+  "downloadsRetryFailed": "Retry Failed",
+  "downloadsRetryFailedCount": "Retry Failed ({count})",
+  "@downloadsRetryFailedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsClearFailed": "Clear Failed ({count})",
+  "@downloadsClearFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsStatusDownloadingCount": "{count} downloading",
+  "@downloadsStatusDownloadingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsStatusPausedCount": "{count} paused",
+  "@downloadsStatusPausedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsStatusFailedCount": "{count} failed",
+  "@downloadsStatusFailedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsStatusNeedsServerCount": "{count} needs server",
+  "@downloadsStatusNeedsServerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsStatusCompleted": "Completed",
+  "downloadsStatusFailed": "Failed",
+  "downloadsStatusCancelled": "Cancelled",
+  "downloadsStatusPaused": "Paused",
+  "downloadsStatusActive": "Active",
+  "downloadsStatusIdle": "Idle",
+  "downloadsTypeAnime": "Anime",
+  "downloadsTypeManga": "Manga",
+  "downloadsCancelGroupTitle": "Cancel {count} downloads?",
+  "@downloadsCancelGroupTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsCancelGroupMessage": "This cancels and removes {title} items from the queue. Partially downloaded files for paused items will be cleared.",
+  "@downloadsCancelGroupMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsKeep": "Keep",
+  "downloadsCancelAll": "Cancel All",
+  "downloadsSelectServerConfirm": "Use Server",
+  "downloadsPauseAll": "Pause All",
+  "downloadsResumeAll": "Resume All",
+  "downloadsAudioTracksLabel": "Audio tracks to download"
 }
