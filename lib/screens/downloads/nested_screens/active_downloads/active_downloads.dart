@@ -536,6 +536,14 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
       statusColor = theme.tertiary;
       statusLabel = context.l10n.needsServerSelection;
       statusIcon = Icons.dns_rounded;
+    } else if (task.isRemuxing) {
+      statusColor = theme.secondary;
+      statusLabel = task.progress > 0
+          ? context.l10n.ffmpegConvertingPercent(
+              (task.progress * 100).toStringAsFixed(0),
+            )
+          : context.l10n.ffmpegEmbeddingTracks;
+      statusIcon = Icons.movie_creation_outlined;
     } else if (task.isDownloading) {
       statusLabel = task.isManga
           ? context.l10n.downloadingStatus
@@ -561,6 +569,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
     }
 
     final isActive = task.isDownloading ||
+        task.isRemuxing ||
         task.isQueued ||
         task.isPaused ||
         task.status == DownloadStatus.fetchingServer;
@@ -677,6 +686,17 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
               child: LinearProgressIndicator(
                 backgroundColor: theme.surfaceContainerHighest.opaque(0.4),
                 valueColor: AlwaysStoppedAnimation(theme.primary),
+                minHeight: 4,
+              ),
+            ),
+            const SizedBox(height: 6),
+          ] else if (task.isRemuxing) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: task.progress > 0 ? task.progress : null,
+                backgroundColor: theme.surfaceContainerHighest.opaque(0.4),
+                valueColor: AlwaysStoppedAnimation(theme.secondary),
                 minHeight: 4,
               ),
             ),
@@ -1067,6 +1087,7 @@ class _UnifiedTask {
   final OfflineMedia? media;
 
   final bool isDownloading;
+  final bool isRemuxing;
   final bool isPaused;
   final bool isCompleted;
   final bool isFailed;
@@ -1088,6 +1109,7 @@ class _UnifiedTask {
         status = task.status,
         media = task.media,
         isDownloading = task.status == DownloadStatus.downloading,
+        isRemuxing = task.status == DownloadStatus.remuxing,
         isPaused = task.status == DownloadStatus.paused,
         isCompleted = task.status == DownloadStatus.completed,
         isFailed = task.status == DownloadStatus.failed,
@@ -1111,6 +1133,7 @@ class _UnifiedTask {
         media = task.media,
         isDownloading = task.status == MangaDownloadStatus.downloading ||
             task.status == MangaDownloadStatus.fetchingPages,
+        isRemuxing = false,
         isPaused = task.status == MangaDownloadStatus.paused,
         isCompleted = task.status == MangaDownloadStatus.completed,
         isFailed = task.status == MangaDownloadStatus.failed,

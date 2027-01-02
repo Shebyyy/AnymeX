@@ -16,6 +16,7 @@ enum DownloadStatus {
   paused,
   fetchingServer,
   awaitingServerSelection,
+  remuxing,
 }
 
 enum VideoLinkType { direct, hls, unknown }

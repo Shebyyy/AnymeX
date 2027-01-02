@@ -163,6 +163,19 @@ class Settings extends GetxController {
   RxInt downloadChunks = 1.obs;
   RxInt hlsParallelSegments = 3.obs;
   RxBool enableJxlCompression = false.obs;
+  RxBool enableFfmpegRemux = true.obs;
+  RxString outputContainer = 'mkv'.obs;
+  RxBool remuxDirectFiles = true.obs;
+  RxBool embedSubtitles = true.obs;
+  RxBool embedAudio = true.obs;
+  RxBool setDefaultSubtitle = true.obs;
+  RxBool keepSeparateSubtitles = false.obs;
+  RxBool keepSeparateAudio = false.obs;
+  RxBool fastStartMp4 = true.obs;
+  RxBool fallbackOnRemuxError = true.obs;
+  RxString customFfmpegArgs = ''.obs;
+  RxBool embedMetadata = true.obs;
+  RxBool embedCoverArt = false.obs;
 
   RxBool isTV = false.obs;
   RxBool enableSeekPreview = true.obs;
@@ -257,6 +270,21 @@ class Settings extends GetxController {
     hlsParallelSegments.value = DownloadKeys.hlsParallelSegments.get<int>(3);
     enableJxlCompression.value =
         DownloadKeys.enableJxlCompression.get<bool>(false);
+    enableFfmpegRemux.value = DownloadKeys.enableFfmpegRemux.get<bool>(true);
+    outputContainer.value = DownloadKeys.outputContainer.get<String>('mkv');
+    remuxDirectFiles.value = DownloadKeys.remuxDirectFiles.get<bool>(true);
+    embedSubtitles.value = DownloadKeys.embedSubtitles.get<bool>(true);
+    embedAudio.value = DownloadKeys.embedAudio.get<bool>(true);
+    setDefaultSubtitle.value = DownloadKeys.setDefaultSubtitle.get<bool>(true);
+    keepSeparateSubtitles.value =
+        DownloadKeys.keepSeparateSubtitles.get<bool>(false);
+    keepSeparateAudio.value = DownloadKeys.keepSeparateAudio.get<bool>(false);
+    fastStartMp4.value = DownloadKeys.fastStartMp4.get<bool>(true);
+    fallbackOnRemuxError.value =
+        DownloadKeys.fallbackOnRemuxError.get<bool>(true);
+    customFfmpegArgs.value = DownloadKeys.customFfmpegArgs.get<String>('');
+    embedMetadata.value = DownloadKeys.embedMetadata.get<bool>(true);
+    embedCoverArt.value = DownloadKeys.embedCoverArt.get<bool>(false);
 
     bridgeMode.value = PluginKeys.bridgeMode.get<String>(_defaultBridgeMode);
     _updateBridgeDispatcher();
@@ -466,6 +494,71 @@ class Settings extends GetxController {
   void saveEnableJxlCompression(bool value) {
     enableJxlCompression.value = value;
     DownloadKeys.enableJxlCompression.set(value);
+  }
+
+  void saveEnableFfmpegRemux(bool value) {
+    enableFfmpegRemux.value = value;
+    DownloadKeys.enableFfmpegRemux.set(value);
+  }
+
+  void saveOutputContainer(String value) {
+    outputContainer.value = value;
+    DownloadKeys.outputContainer.set(value);
+  }
+
+  void saveRemuxDirectFiles(bool value) {
+    remuxDirectFiles.value = value;
+    DownloadKeys.remuxDirectFiles.set(value);
+  }
+
+  void saveEmbedSubtitles(bool value) {
+    embedSubtitles.value = value;
+    DownloadKeys.embedSubtitles.set(value);
+  }
+
+  void saveEmbedAudio(bool value) {
+    embedAudio.value = value;
+    DownloadKeys.embedAudio.set(value);
+  }
+
+  void saveSetDefaultSubtitle(bool value) {
+    setDefaultSubtitle.value = value;
+    DownloadKeys.setDefaultSubtitle.set(value);
+  }
+
+  void saveKeepSeparateSubtitles(bool value) {
+    keepSeparateSubtitles.value = value;
+    DownloadKeys.keepSeparateSubtitles.set(value);
+  }
+
+  void saveKeepSeparateAudio(bool value) {
+    keepSeparateAudio.value = value;
+    DownloadKeys.keepSeparateAudio.set(value);
+  }
+
+  void saveFastStartMp4(bool value) {
+    fastStartMp4.value = value;
+    DownloadKeys.fastStartMp4.set(value);
+  }
+
+  void saveFallbackOnRemuxError(bool value) {
+    fallbackOnRemuxError.value = value;
+    DownloadKeys.fallbackOnRemuxError.set(value);
+  }
+
+  void saveCustomFfmpegArgs(String value) {
+    customFfmpegArgs.value = value;
+    DownloadKeys.customFfmpegArgs.set(value);
+  }
+
+  void saveEmbedMetadata(bool value) {
+    embedMetadata.value = value;
+    DownloadKeys.embedMetadata.set(value);
+  }
+
+  void saveEmbedCoverArt(bool value) {
+    embedCoverArt.value = value;
+    DownloadKeys.embedCoverArt.set(value);
   }
 
   void saveShowHomeContinueWatching(bool value) {

@@ -442,6 +442,19 @@ enum DownloadKeys {
   enableJxlCompression,
   hasSeenDownloadGuide,
   hideAnimeFromGallery,
+  enableFfmpegRemux,
+  outputContainer,
+  remuxDirectFiles,
+  embedSubtitles,
+  embedAudio,
+  setDefaultSubtitle,
+  keepSeparateSubtitles,
+  keepSeparateAudio,
+  fastStartMp4,
+  fallbackOnRemuxError,
+  customFfmpegArgs,
+  embedMetadata,
+  embedCoverArt,
 }
 
 enum DiscordRpcKeys {

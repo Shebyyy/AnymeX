@@ -9402,5 +9402,161 @@
         "type": "String"
       }
     }
+  },
+  "ffmpegPostProcessing": "Post-Processing (FFmpeg)",
+  "ffmpegUnavailableTitle": "Unavailable on this architecture",
+  "ffmpegUnavailableSubtitle": "FFmpeg is not bundled for desktop ARM64 builds. Downloads keep their original format and separate subtitle/audio files.",
+  "ffmpegEnableTitle": "Enable FFmpeg Processing",
+  "ffmpegEnableSubtitle": "Convert downloaded streams and embed subtitles, audio, metadata, or cover art automatically",
+  "ffmpegOutputContainerTitle": "Output Container",
+  "ffmpegContainerMkvDesc": "Best for anime. Keeps SRT, VTT, and styled ASS/SSA lossless.",
+  "ffmpegContainerMp4Desc": "Widest device compatibility. Converts text subtitles to mov_text.",
+  "ffmpegContainerMovDesc": "QuickTime and Apple editing friendly. Uses mov_text subtitles.",
+  "ffmpegContainerM4vDesc": "Apple TV and iTunes friendly MP4 variant with mov_text subtitles.",
+  "ffmpegContainerTsDesc": "MPEG Transport Stream copy. No embedded subtitles or cover art.",
+  "ffmpegContainerOriginalDesc": "Keeps downloaded format. Embeds tracks when supported.",
+  "ffmpegRemuxDirectTitle": "Remux Direct Downloads",
+  "ffmpegRemuxDirectSubtitle": "Also process direct MP4/MKV files when converting format or embedding tracks",
+  "ffmpegEmbedSubsTitle": "Embed Subtitles",
+  "ffmpegEmbedSubsSubtitle": "Pack downloaded subtitle tracks inside the video file",
+  "ffmpegDefaultSubTitle": "Set Default Subtitle",
+  "ffmpegDefaultSubSubtitle": "Mark the first embedded subtitle track as default",
+  "ffmpegKeepSubsTitle": "Keep Separate Subtitle Files",
+  "ffmpegKeepSubsSubtitle": "Keep Episode_N_subs files next to the video after embedding",
+  "ffmpegEmbedAudioTitle": "Embed Audio Tracks",
+  "ffmpegEmbedAudioSubtitle": "Pack external or master playlist audio tracks inside the video file",
+  "ffmpegKeepAudioTitle": "Keep Separate Audio Files",
+  "ffmpegKeepAudioSubtitle": "Keep Episode_N_audio files next to the video after embedding",
+  "ffmpegEmbedMetadataTitle": "Embed Media Metadata",
+  "ffmpegEmbedMetadataSubtitle": "Write show title, episode title, season, and episode number tags into the file",
+  "ffmpegEmbedCoverTitle": "Embed Cover Art",
+  "ffmpegEmbedCoverSubtitle": "Attach the poster image inside MKV, MP4, MOV, or M4V files",
+  "ffmpegFastStartTitle": "Optimize for Streaming",
+  "ffmpegFastStartSubtitle": "Move metadata index to the front (-movflags +faststart) for faster seeking",
+  "ffmpegFallbackTitle": "Fallback on Error",
+  "ffmpegFallbackSubtitle": "Keep the downloaded video and separate tracks if FFmpeg fails",
+  "ffmpegAdvancedTitle": "Advanced Options",
+  "ffmpegAdvancedEmptySubtitle": "No custom arguments set",
+  "ffmpegAdvancedSheetTitle": "Advanced FFmpeg Options",
+  "ffmpegAdvancedSheetSubtitle": "Extra output arguments appended safely",
+  "ffmpegCustomArgsLabel": "Custom Output Arguments",
+  "ffmpegCustomArgsHint": "Example: -metadata comment=\"AnymeX\"",
+  "ffmpegParsedTokens": "Parsed tokens ({count}): {tokens}",
+  "@ffmpegParsedTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "ffmpegVersionNote": "FFmpeg 9.1 note: removed flags like -vsync, -map_channel, -absf, and -vbsf are rejected by FFmpeg. Input/output safety flags (-i, -f, -y, -n, -map) are stripped automatically.",
+  "ffmpegCustomArgsCleared": "Custom FFmpeg options cleared",
+  "ffmpegCustomArgsSaved": "Saved custom FFmpeg options",
+  "ffmpegConvertExistingTitle": "Convert Existing Downloads",
+  "ffmpegConvertExistingSubtitle": "Convert existing episodes or embed separate subtitle/audio files in place",
+  "ffmpegScanning": "Scanning...",
+  "ffmpegSelectedCount": "{selected}/{total} selected",
+  "@ffmpegSelectedCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegConvertingProgress": "Converting {current} of {total}",
+  "@ffmpegConvertingProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegConvertingPercent": "Converting {percent}%",
+  "@ffmpegConvertingPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "ffmpegEmbeddingTracks": "Embedding tracks...",
+  "ffmpegAllUpToDateTitle": "All episodes already match your settings",
+  "ffmpegAllUpToDateSubtitle": "Nothing to convert or embed right now.",
+  "ffmpegCancelConversion": "Cancel Conversion",
+  "ffmpegSelectNone": "None",
+  "ffmpegConvertAction": "Convert ({count})",
+  "@ffmpegConvertAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegConversionCancelled": "Conversion cancelled ({count} converted)",
+  "@ffmpegConversionCancelled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegConvertedCount": "Converted {count} episode(s)",
+  "@ffmpegConvertedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegConvertedPartial": "Converted {converted}, {failed} failed",
+  "@ffmpegConvertedPartial": {
+    "placeholders": {
+      "converted": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegSavedOriginalFallback": "Saved original file ({fileName}): {error}",
+  "@ffmpegSavedOriginalFallback": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ffmpegConversionFailed": "FFmpeg conversion failed",
+  "ffmpegAddonRequiredTitle": "FFmpeg add-on not installed",
+  "ffmpegAddonRequiredSubtitle": "Tap to download the optional FFmpeg (min) add-on to enable post-processing",
+  "ffmpegAddonDownloadingSubtitle": "Downloading FFmpeg add-on... {percent}%",
+  "@ffmpegAddonDownloadingSubtitle": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "ffmpegAddonInstalled": "FFmpeg add-on installed",
+  "ffmpegAddonInstallFailed": "Failed to install FFmpeg add-on: {error}",
+  "@ffmpegAddonInstallFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }

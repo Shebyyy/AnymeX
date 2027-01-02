@@ -42,6 +42,8 @@ class MediaDownloader {
   final String? episodeNumber;
   final List<hive.Track> downloadedSubtitles = [];
   final List<hive.Track> downloadedAudios = [];
+  String? resolvedOutputFilePath;
+  bool _completed = false;
 
   static var httpClient = http.Client();
 
@@ -64,9 +66,9 @@ class MediaDownloader {
     await DownloadIsolatePool.instance.initialize();
   }
 
-  void close() {
+  void close({bool deleteTemp = true}) {
     DownloadIsolatePool.instance.cancelTask(taskId);
-    if (subDownloadDir != null) {
+    if (deleteTemp && subDownloadDir != null) {
       try {
         final tempDir = Directory(path.join(subDownloadDir!, 'temp_$taskId'));
         if (tempDir.existsSync()) {
@@ -186,8 +188,12 @@ class MediaDownloader {
           videoFileName != null &&
           subDownloadDir != null) {
         await _downloadM3u8WithProgress(onProgress);
+        resolvedOutputFilePath = path.join(subDownloadDir!, videoFileName!);
       } else if (pageUrls != null) {
         await _downloadFilesWithProgress(pageUrls!, onProgress);
+        if (itemType == ItemType.anime && pageUrls!.length == 1) {
+          resolvedOutputFilePath = pageUrls!.first.fileName;
+        }
       }
 
       if (subtitles != null && subtitles!.isNotEmpty && episodeNumber != null) {
@@ -207,10 +213,11 @@ class MediaDownloader {
           outSaved: downloadedAudios,
         );
       }
+      _completed = true;
     } catch (e) {
       throw MediaDownloaderException('Download failed', e);
     } finally {
-      close();
+      close(deleteTemp: _completed);
     }
   }
 
@@ -338,15 +345,6 @@ class MediaDownloader {
         }
       },
       onError: (error) {
-        if (subDownloadDir != null) {
-          try {
-            final tempDir =
-                Directory(path.join(subDownloadDir!, 'temp_$taskId'));
-            if (tempDir.existsSync()) {
-              tempDir.deleteSync(recursive: true);
-            }
-          } catch (_) {}
-        }
         if (!completer.isCompleted) completer.completeError(error);
       },
     );

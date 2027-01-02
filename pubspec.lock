@@ -61,9 +61,9 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: main
-      resolved-ref: "4989ff6276da9153cbb17d6edc594ad4143b4b85"
-      url: "https://github.com/RyanYuuki/AnymeXExtensionRuntimeBridge.git"
+      ref: "feat/ffmpegkit-addon"
+      resolved-ref: d5e07352cc12ac45f831b989c99351a7b98b328e
+      url: "https://github.com/Shebyyy/AnymeXExtensionRuntimeBridge.git"
     source: git
     version: "1.6.1"
   anymex_unrar:

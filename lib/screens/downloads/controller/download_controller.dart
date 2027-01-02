@@ -31,6 +31,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/background_service_handler.dart';
+import 'package:anymex/controllers/services/ffmpeg/media_remux_service.dart';
 import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/utils/notification.dart';
@@ -607,11 +608,15 @@ class DownloadController extends GetxController {
   }
 
   Future<void> _onForegroundTaskFinished(ActiveDownloadTask task) async {
-    final fileName = MediaDownloader.buildFileName(
-      episodeNumber: task.episode.number,
-      sortMap: task.episode.sortMap,
-      url: task.videoUrl,
-    );
+    final resolvedPath = task.filePath;
+    final fileName = (resolvedPath != null && resolvedPath.isNotEmpty)
+        ? p.basename(resolvedPath)
+        : MediaDownloader.buildFileName(
+            episodeNumber: task.episode.number,
+            sortMap: task.episode.sortMap,
+            url: task.videoUrl,
+            isHls: detectLinkType(task.videoUrl) == VideoLinkType.hls,
+          );
     await _writeEpisodeMeta(task, fileName);
     await _loadIndex();
     _notifyDownloadComplete(
@@ -1180,13 +1185,138 @@ class DownloadController extends GetxController {
           ? mDownloader.downloadedAudios
           : null;
 
+      var finalFilePath =
+          mDownloader.resolvedOutputFilePath ?? p.join(fullDirPath, fileName);
+      var finalFileName = p.basename(finalFilePath);
+
+      final remuxOptions = RemuxOptions.fromStorage();
+      final subInputs = MediaRemuxService.tracksToInputs(
+        task.subtitles,
+        fallbackLabel: 'Subtitle',
+        onlyTextSubtitles: true,
+      );
+      final audioInputs = MediaRemuxService.tracksToInputs(
+        task.audios,
+        fallbackLabel: 'Audio',
+      );
+      final remuxMetadata = RemuxMetadata(
+        showTitle: task.mediaTitle,
+        episodeTitle: (task.episode.title?.trim().isNotEmpty ?? false)
+            ? task.episode.title!.trim()
+            : 'Episode ${task.episode.number}',
+        episodeNumber: task.episode.number,
+        seasonNumber: task.episode.sortMap['season'],
+        comment: 'Downloaded by AnymeX',
+      );
+      final posterUrl = task.media?.poster ?? task.media?.cover;
+      if (MediaRemuxService.shouldRemux(
+        inputPath: finalFilePath,
+        isDirect: !isHls,
+        options: remuxOptions,
+        subtitleTracks: subInputs,
+        audioTracks: audioInputs,
+        hasMetadata: remuxMetadata.hasAny,
+        hasCoverArt: posterUrl != null && posterUrl.trim().isNotEmpty,
+      )) {
+        _clearSpeed(task.taskId);
+        task.status = DownloadStatus.remuxing;
+        task.progress = 0.0;
+        activeTasks.refresh();
+        _saveActiveTasks();
+        _updateNotification();
+
+        String? tempCoverPath;
+        if (remuxOptions.embedCoverArt &&
+            posterUrl != null &&
+            posterUrl.trim().isNotEmpty) {
+          tempCoverPath = await MediaRemuxService.downloadCoverArtToTemp(
+            imageUrl: posterUrl,
+            targetDir: fullDirPath,
+            taskId: task.taskId,
+          );
+        }
+
+        final result = await MediaRemuxService.instance.remux(
+          RemuxRequest(
+            taskId: task.taskId,
+            inputPath: finalFilePath,
+            isDirect: !isHls,
+            options: remuxOptions,
+            subtitleTracks: subInputs,
+            audioTracks: audioInputs,
+            metadata: remuxMetadata,
+            coverArtPath: tempCoverPath,
+            onProgress: (pVal) {
+              if (task.status != DownloadStatus.remuxing) return;
+              task.progress = pVal;
+              final now = DateTime.now();
+              final last = _lastProgressUpdate[task.taskId];
+              if (last == null ||
+                  now.difference(last).inMilliseconds > _progressThrottleMs) {
+                _lastProgressUpdate[task.taskId] = now;
+                activeTasks.refresh();
+              }
+            },
+          ),
+        );
+
+        if (tempCoverPath != null &&
+            tempCoverPath.contains('.cover_${task.taskId}')) {
+          try {
+            final cf = File(tempCoverPath);
+            if (await cf.exists()) await cf.delete();
+          } catch (_) {}
+        }
+
+        if (result.cancelled || task.status == DownloadStatus.cancelled) {
+          task.status = DownloadStatus.cancelled;
+          _activeFileTasks.remove(task.taskId);
+          _activeTaskCount--;
+          _processScrapeQueue();
+          _updateNotification();
+          return;
+        }
+
+        if (result.success) {
+          finalFilePath = result.outputPath;
+          finalFileName = p.basename(finalFilePath);
+          if (result.embeddedSubtitles && !remuxOptions.keepSeparateSubtitles) {
+            await MediaRemuxService.cleanupEmbeddedTracks(subInputs);
+            task.subtitles = null;
+          }
+          if (result.embeddedAudio && !remuxOptions.keepSeparateAudio) {
+            await MediaRemuxService.cleanupEmbeddedTracks(audioInputs);
+            task.audios = null;
+          }
+        } else if (remuxOptions.fallbackOnError) {
+          final l10n = Get.context?.l10n;
+          final errText = result.errorMessage ??
+              l10n?.ffmpegConversionFailed ??
+              'FFmpeg conversion failed';
+          warningSnackBar(
+            l10n?.ffmpegSavedOriginalFallback(
+                  p.basename(finalFilePath),
+                  errText,
+                ) ??
+                'Saved original file (${p.basename(finalFilePath)}): $errText',
+          );
+        } else {
+          final l10n = Get.context?.l10n;
+          throw Exception(
+            result.errorMessage ??
+                l10n?.ffmpegConversionFailed ??
+                'FFmpeg conversion failed',
+          );
+        }
+      }
+
       _clearSpeed(task.taskId);
       _lastProgressUpdate.remove(task.taskId);
       task.status = DownloadStatus.completed;
-      task.filePath = p.join(fullDirPath, fileName);
+      task.filePath = finalFilePath;
       task.progress = 1.0;
       activeTasks.refresh();
-      await _onTaskFinished(task, fileName);
+      await _onTaskFinished(task, finalFileName);
       activeTasks.refresh();
 
       _activeFileTasks.remove(task.taskId);
@@ -1558,6 +1688,7 @@ class DownloadController extends GetxController {
 
     if (task != null) {
       dl.DownloadIsolatePool.instance.cancelTask(taskId);
+      MediaRemuxService.instance.cancel(taskId);
       task.status = DownloadStatus.paused;
       activeTasks.refresh();
     } else if (mangaTask != null) {
@@ -1610,6 +1741,7 @@ class DownloadController extends GetxController {
   Future<void> cancelDownload(String taskId) async {
     _clearSpeed(taskId);
     dl.DownloadIsolatePool.instance.cancelTask(taskId);
+    MediaRemuxService.instance.cancel(taskId);
 
     bool isRunning = false;
     if (Platform.isAndroid || Platform.isIOS) {
@@ -1651,6 +1783,7 @@ class DownloadController extends GetxController {
     for (final id in taskIds) {
       _clearSpeed(id);
       dl.DownloadIsolatePool.instance.cancelTask(id);
+      MediaRemuxService.instance.cancel(id);
     }
 
     bool isRunning = false;
@@ -1718,6 +1851,7 @@ class DownloadController extends GetxController {
   Future<void> removeTask(String taskId) async {
     _clearSpeed(taskId);
     dl.DownloadIsolatePool.instance.cancelTask(taskId);
+    MediaRemuxService.instance.cancel(taskId);
     activeTasks.removeWhere((t) => t.taskId == taskId);
     _saveActiveTasks();
   }
@@ -2595,6 +2729,7 @@ class DownloadController extends GetxController {
                       filePath: epFilePath,
                       quality: epMeta.quality,
                       subtitles: resolvedSubs,
+                      audios: epMeta.audios,
                     ));
           if (epMeta.fileName.isNotEmpty) {
             existingFileNames.add(epMeta.fileName);
@@ -3174,6 +3309,254 @@ class DownloadController extends GetxController {
       debugPrint('Error creating subtitle directory: $e');
     }
   }
+
+  Future<List<ConvertibleEpisode>> findConvertibleEpisodes({
+    RemuxOptions? optionsOverride,
+  }) async {
+    final options = optionsOverride ?? RemuxOptions.fromStorage();
+    if (!MediaRemuxService.isSupported || !options.enabled) return const [];
+
+    final root = await _getRootDir();
+    final results = <ConvertibleEpisode>[];
+
+    for (final summary in downloadedMedia) {
+      if (summary.mediaType != 'Anime') continue;
+      final mediaDir = await _getMediaDirPath(
+        summary.title,
+        summary.extensionName,
+        mediaType: 'Anime',
+        create: false,
+      );
+      final metaFile = File(p.join(mediaDir, 'metadata.json'));
+      if (!await metaFile.exists()) continue;
+
+      DownloadedMediaMeta meta;
+      try {
+        final raw =
+            jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
+        meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
+      } catch (_) {
+        continue;
+      }
+
+      for (final ep in meta.episodes) {
+        final filePath =
+            ep.filePath.isNotEmpty ? ep.filePath : p.join(mediaDir, ep.fileName);
+        final file = File(filePath);
+        if (!await file.exists() || await file.length() == 0) continue;
+
+        final discoveredSubs = (ep.subtitles != null && ep.subtitles!.isNotEmpty)
+            ? ep.subtitles!
+            : (await DownloadPaths.findEpisodeSubtitles(
+                mediaDir: mediaDir,
+                episodeNumber: ep.number,
+                episodeFileName: ep.fileName,
+              ))
+                .map((f) => hive.Track(
+                      file: f.path,
+                      label: p.basenameWithoutExtension(f.path),
+                    ))
+                .toList();
+
+        final subInputs = MediaRemuxService.tracksToInputs(
+          discoveredSubs,
+          fallbackLabel: 'Subtitle',
+          onlyTextSubtitles: true,
+        );
+        final audioInputs = MediaRemuxService.tracksToInputs(
+          ep.audios,
+          fallbackLabel: 'Audio',
+        );
+
+        final srcExt = p.extension(filePath).toLowerCase();
+        final isDirect = srcExt != '.ts';
+        final hasCover =
+            summary.poster != null && summary.poster!.trim().isNotEmpty;
+        if (!MediaRemuxService.shouldRemux(
+          inputPath: filePath,
+          isDirect: isDirect,
+          options: options,
+          subtitleTracks: subInputs,
+          audioTracks: audioInputs,
+          hasMetadata: true,
+          hasCoverArt: hasCover,
+        )) {
+          continue;
+        }
+
+        final targetExt = MediaRemuxService.resolveTargetExtension(
+          filePath,
+          options.outputContainer,
+        );
+        final reasons = <String>[];
+        if (srcExt != targetExt) {
+          reasons.add(
+              '${srcExt.replaceFirst('.', '').toUpperCase()} -> ${targetExt.replaceFirst('.', '').toUpperCase()}');
+        }
+        if (options.embedSubtitles &&
+            subInputs.isNotEmpty &&
+            MediaRemuxService.containerSupportsTextSubtitles(targetExt)) {
+          reasons.add(
+              '${subInputs.length} sub${subInputs.length == 1 ? '' : 's'}');
+        }
+        if (options.embedAudio &&
+            audioInputs.isNotEmpty &&
+            MediaRemuxService.containerSupportsExtraAudio(targetExt)) {
+          reasons.add('${audioInputs.length} audio');
+        }
+        if (options.embedCoverArt &&
+            hasCover &&
+            MediaRemuxService.containerSupportsCoverArt(targetExt)) {
+          reasons.add('cover');
+        }
+        if (options.embedMetadata &&
+            MediaRemuxService.containerSupportsMetadata(targetExt) &&
+            reasons.isEmpty) {
+          reasons.add('metadata');
+        }
+
+        results.add(ConvertibleEpisode(
+          summary: summary,
+          mediaDir: mediaDir,
+          episode: ep,
+          filePath: filePath,
+          subtitleInputs: subInputs,
+          audioInputs: audioInputs,
+          reason: reasons.isNotEmpty ? reasons.join(' · ') : 'Custom FFmpeg',
+        ));
+      }
+    }
+
+    return results;
+  }
+
+  Future<RemuxResult> convertExistingEpisode(
+    ConvertibleEpisode item, {
+    required String taskId,
+    RemuxOptions? optionsOverride,
+    void Function(double progress)? onProgress,
+  }) async {
+    final options = optionsOverride ?? RemuxOptions.fromStorage();
+    final srcExt = p.extension(item.filePath).toLowerCase();
+    final remuxMetadata = RemuxMetadata(
+      showTitle: item.summary.title,
+      episodeTitle: (item.episode.title?.trim().isNotEmpty ?? false)
+          ? item.episode.title!.trim()
+          : 'Episode ${item.episode.number}',
+      episodeNumber: item.episode.number,
+      seasonNumber: item.episode.sortMap['season'],
+      comment: 'Downloaded by AnymeX',
+    );
+    String? tempCoverPath;
+    if (options.embedCoverArt &&
+        item.summary.poster != null &&
+        item.summary.poster!.trim().isNotEmpty) {
+      tempCoverPath = await MediaRemuxService.downloadCoverArtToTemp(
+        imageUrl: item.summary.poster,
+        targetDir: item.mediaDir,
+        taskId: taskId,
+      );
+    }
+
+    final result = await MediaRemuxService.instance.remux(
+      RemuxRequest(
+        taskId: taskId,
+        inputPath: item.filePath,
+        isDirect: srcExt != '.ts',
+        options: options,
+        subtitleTracks: item.subtitleInputs,
+        audioTracks: item.audioInputs,
+        metadata: remuxMetadata,
+        coverArtPath: tempCoverPath,
+        onProgress: onProgress,
+      ),
+    );
+
+    if (tempCoverPath != null && tempCoverPath.contains('.cover_$taskId')) {
+      try {
+        final cf = File(tempCoverPath);
+        if (await cf.exists()) await cf.delete();
+      } catch (_) {}
+    }
+
+    if (!result.success) return result;
+
+    var remainingSubs = item.episode.subtitles;
+    var remainingAudios = item.episode.audios;
+    if (result.embeddedSubtitles && !options.keepSeparateSubtitles) {
+      await MediaRemuxService.cleanupEmbeddedTracks(item.subtitleInputs);
+      remainingSubs = null;
+    }
+    if (result.embeddedAudio && !options.keepSeparateAudio) {
+      await MediaRemuxService.cleanupEmbeddedTracks(item.audioInputs);
+      remainingAudios = null;
+    }
+
+    final root = await _getRootDir();
+    final metaFile = File(p.join(item.mediaDir, 'metadata.json'));
+    if (await metaFile.exists()) {
+      try {
+        final raw =
+            jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
+        final meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
+        final updatedEps = meta.episodes.map((ep) {
+          if (ep.number == item.episode.number &&
+              _mapsEqual(ep.sortMap, item.episode.sortMap)) {
+            return DownloadedEpisodeMeta(
+              episode: ep.episode,
+              fileName: p.basename(result.outputPath),
+              downloadedAt: ep.downloadedAt,
+              filePath: result.outputPath,
+              quality: ep.quality,
+              subtitles: remainingSubs,
+              audios: remainingAudios,
+            );
+          }
+          return ep;
+        }).toList();
+        final updatedMeta = DownloadedMediaMeta(
+          episodes: updatedEps,
+          watchedProgress: meta.watchedProgress,
+          media: meta.media,
+          layoutVersion: meta.layoutVersion,
+        );
+        await metaFile.writeAsString(
+          jsonEncode(updatedMeta.toJson(rootPath: root.path)),
+          flush: true,
+        );
+        mediaMetaCache[_cacheKey(
+          item.summary.extensionName,
+          item.summary.title,
+        )] = updatedMeta;
+      } catch (e) {
+        debugPrint('Error updating metadata after conversion: $e');
+      }
+    }
+
+    return result;
+  }
+}
+
+class ConvertibleEpisode {
+  final DownloadedMediaSummary summary;
+  final String mediaDir;
+  final DownloadedEpisodeMeta episode;
+  final String filePath;
+  final List<RemuxTrackInput> subtitleInputs;
+  final List<RemuxTrackInput> audioInputs;
+  final String reason;
+
+  const ConvertibleEpisode({
+    required this.summary,
+    required this.mediaDir,
+    required this.episode,
+    required this.filePath,
+    required this.subtitleInputs,
+    required this.audioInputs,
+    required this.reason,
+  });
+
+  String get id => '${summary.extensionName}|${summary.title}|${episode.filePath}';
 }
 
 class _ScrapeRequest {

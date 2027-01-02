@@ -333,6 +333,7 @@ class _PoolWorker {
   late SendPort _sendPort;
   late ReceivePort _receivePort;
   bool _isReady = false;
+  Future<void>? _spawnFuture;
   String? currentTaskId;
   Completer<void>? _taskCompleter;
   ReceivePort? _currentTaskPort;
@@ -345,23 +346,38 @@ class _PoolWorker {
     return worker;
   }
 
-  Future<void> _spawn() async {
-    _isReady = false;
-    _receivePort = ReceivePort();
+  Future<void> _spawn() {
+    final inFlight = _spawnFuture;
+    if (inFlight != null) return inFlight;
 
-    _isolate = await Isolate.spawn(
+    final future = _doSpawn();
+    _spawnFuture = future;
+    return future.whenComplete(() {
+      if (identical(_spawnFuture, future)) {
+        _spawnFuture = null;
+      }
+    });
+  }
+
+  Future<void> _doSpawn() async {
+    _isReady = false;
+    final receivePort = ReceivePort();
+    final isolate = await Isolate.spawn(
       _workerEntryPoint,
-      _WorkerInit(id, _receivePort.sendPort),
+      _WorkerInit(id, receivePort.sendPort),
     );
 
     final completer = Completer<SendPort>();
-    _receivePort.listen((message) {
-      if (message is SendPort) {
+    receivePort.listen((message) {
+      if (message is SendPort && !completer.isCompleted) {
         completer.complete(message);
       }
     });
 
-    _sendPort = await completer.future;
+    final sendPort = await completer.future;
+    _receivePort = receivePort;
+    _isolate = isolate;
+    _sendPort = sendPort;
     _isReady = true;
   }
 
@@ -415,13 +431,15 @@ class _PoolWorker {
       _taskCompleter = null;
     }
 
-    try {
-      _isolate.kill(priority: Isolate.immediate);
-    } catch (_) {}
+    if (_isReady) {
+      try {
+        _isolate.kill(priority: Isolate.immediate);
+      } catch (_) {}
 
-    try {
-      _receivePort.close();
-    } catch (_) {}
+      try {
+        _receivePort.close();
+      } catch (_) {}
+    }
 
     await _spawn();
   }
