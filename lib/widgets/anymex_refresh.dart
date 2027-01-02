@@ -75,12 +75,15 @@ class _Sim {
         sag.step(-2, 620, 34, dt);
         top.step(pull / 2 - 10.9, 620, 34, dt);
         height.step(25.8, 620, 34, dt);
-        swirl *= math.pow(.8, 60 * dt);
+        swirl += (.22 - swirl) * math.min(1.0, 5 * dt);
+        turn += 7 * dt;
       case _Phase.launching:
         sag.step(0, 300, 9, dt);
         top.v -= 1150 * dt;
         top.x += top.v * dt;
         height.step(33.6, 420, 22, dt);
+        swirl += (.22 - swirl) * math.min(1.0, 5 * dt);
+        turn += 7 * dt;
     }
   }
 
