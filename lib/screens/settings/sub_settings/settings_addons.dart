@@ -487,6 +487,7 @@ class _SettingsAddonsState extends State<SettingsAddons> {
     return Obx(() {
       final isInstalled = addon.installed.value;
       final isDownloading = addon.downloading.value;
+      final progress = addon.progress.value;
 
       return Container(
         width: double.infinity,
@@ -538,6 +539,38 @@ class _SettingsAddonsState extends State<SettingsAddons> {
                 ],
               ],
             ),
+            if (isDownloading) ...[
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AnymeXText(
+                    context.l10n.downloadingPackage,
+                    size: 12.5,
+                    variant: TextVariant.semiBold,
+                    color: colors.onSurface,
+                  ),
+                  AnymeXText(
+                    progress > 0
+                        ? '${(progress * 100).toStringAsFixed(0)}%'
+                        : context.l10n.preparingEllipsis,
+                    size: 12.5,
+                    variant: TextVariant.bold,
+                    color: colors.primary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              AnymeXLinearIndicator(
+                value: progress > 0 ? progress : null,
+                minHeight: 4,
+                color: colors.primary,
+                backgroundColor: colors.surfaceContainerHighest
+                    .opaque(0.6, iReallyMeanIt: true),
+                waveAmplitude: 2.5,
+                wavelength: 28,
+              ),
+            ],
             if (!isDownloading && !isInstalled) ...[
               const SizedBox(height: 14),
               _buildActionButton(

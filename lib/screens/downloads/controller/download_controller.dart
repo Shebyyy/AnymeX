@@ -981,7 +981,8 @@ class DownloadController extends GetxController {
 
     while (_scrapeQueue.isNotEmpty && _activeTaskCount < maxConcurrent) {
       final request = _scrapeQueue.first;
-      if (request.task.status == DownloadStatus.cancelled) {
+      if (request.task.status == DownloadStatus.cancelled ||
+          request.task.status == DownloadStatus.paused) {
         _scrapeQueue.removeFirst();
         continue;
       }
@@ -990,15 +991,30 @@ class DownloadController extends GetxController {
 
       _scrapeQueue.removeFirst();
       _activeTaskCount++;
-      _runEpisodeDownload(
+      final run = _runEpisodeDownload(
         task: request.task,
         source: request.source,
         preferredQuality: request.preferredQuality,
-      ).whenComplete(() {
+      );
+      _runs[request.task.taskId] = run;
+      run.whenComplete(() {
         if (_activeTaskCount < 0) _activeTaskCount = 0;
         _processScrapeQueue();
       });
     }
+  }
+
+  final Map<String, Future<void>> _runs = {};
+
+  bool _isHalted(ActiveDownloadTask task) =>
+      task.status == DownloadStatus.paused ||
+      task.status == DownloadStatus.cancelled;
+
+  void _releaseSlot(String taskId) {
+    _activeFileTasks.remove(taskId);
+    _activeTaskCount--;
+    _processScrapeQueue();
+    _updateNotification();
   }
 
   Future<void> _runEpisodeDownload({
@@ -1155,8 +1171,13 @@ class DownloadController extends GetxController {
 
       _activeFileTasks.add(task.taskId);
 
+      final savedPath = task.filePath;
+      final alreadyDownloaded =
+          savedPath != null && await File(savedPath).exists();
+
+      if (!alreadyDownloaded) {
       await mDownloader.download((progress) {
-        if (task.status == DownloadStatus.completed) return;
+        if (task.status == DownloadStatus.completed || _isHalted(task)) return;
         task.progress = progress.isCompleted
             ? 1.0
             : (progress.total > 0 ? progress.completed / progress.total : 0.0);
@@ -1173,6 +1194,12 @@ class DownloadController extends GetxController {
         }
       });
 
+      // A paused or cancelled download must not go on to conversion
+      if (_isHalted(task)) {
+        _releaseSlot(task.taskId);
+        return;
+      }
+
       task.subtitles = mDownloader.downloadedSubtitles.isNotEmpty
           ? mDownloader.downloadedSubtitles
           : (task.subtitles
@@ -1185,8 +1212,11 @@ class DownloadController extends GetxController {
           ? mDownloader.downloadedAudios
           : null;
 
-      var finalFilePath =
-          mDownloader.resolvedOutputFilePath ?? p.join(fullDirPath, fileName);
+      }
+
+      var finalFilePath = alreadyDownloaded
+          ? savedPath
+          : mDownloader.resolvedOutputFilePath ?? p.join(fullDirPath, fileName);
       var finalFileName = p.basename(finalFilePath);
 
       final remuxOptions = RemuxOptions.fromStorage();
@@ -1209,7 +1239,8 @@ class DownloadController extends GetxController {
         comment: 'Downloaded by AnymeX',
       );
       final posterUrl = task.media?.poster ?? task.media?.cover;
-      if (MediaRemuxService.shouldRemux(
+      if (await MediaRemuxService.isAddonInstalled() &&
+          MediaRemuxService.shouldRemux(
         inputPath: finalFilePath,
         isDirect: !isHls,
         options: remuxOptions,
@@ -1219,6 +1250,7 @@ class DownloadController extends GetxController {
         hasCoverArt: posterUrl != null && posterUrl.trim().isNotEmpty,
       )) {
         _clearSpeed(task.taskId);
+        task.filePath = finalFilePath;
         task.status = DownloadStatus.remuxing;
         task.progress = 0.0;
         activeTasks.refresh();
@@ -1255,6 +1287,7 @@ class DownloadController extends GetxController {
                   now.difference(last).inMilliseconds > _progressThrottleMs) {
                 _lastProgressUpdate[task.taskId] = now;
                 activeTasks.refresh();
+                _updateNotification();
               }
             },
           ),
@@ -1268,12 +1301,12 @@ class DownloadController extends GetxController {
           } catch (_) {}
         }
 
-        if (result.cancelled || task.status == DownloadStatus.cancelled) {
-          task.status = DownloadStatus.cancelled;
-          _activeFileTasks.remove(task.taskId);
-          _activeTaskCount--;
-          _processScrapeQueue();
-          _updateNotification();
+        if (result.cancelled || _isHalted(task)) {
+          // keep "paused" so the download can be resumed
+          if (task.status != DownloadStatus.paused) {
+            task.status = DownloadStatus.cancelled;
+          }
+          _releaseSlot(task.taskId);
           return;
         }
 
@@ -1324,8 +1357,11 @@ class DownloadController extends GetxController {
       _processScrapeQueue();
       _updateNotification();
     } catch (e) {
-      task.status = DownloadStatus.failed;
-      task.errorMessage = e.toString();
+      // pausing or cancelling also throws; that is not a failure
+      if (!_isHalted(task)) {
+        task.status = DownloadStatus.failed;
+        task.errorMessage = e.toString();
+      }
       _activeFileTasks.remove(task.taskId);
       _activeTaskCount--;
       _processScrapeQueue();
@@ -1342,13 +1378,16 @@ class DownloadController extends GetxController {
     final downloading = activeTasks
         .where((t) => t.status == DownloadStatus.downloading)
         .toList();
+    final converting = activeTasks
+        .where((t) => t.status == DownloadStatus.remuxing)
+        .toList();
     final queued = activeTasks
         .where((t) =>
             t.status == DownloadStatus.queued ||
             t.status == DownloadStatus.fetchingServer ||
             t.status == DownloadStatus.awaitingServerSelection)
         .length;
-    if (downloading.isEmpty && queued == 0) {
+    if (downloading.isEmpty && converting.isEmpty && queued == 0) {
       _sendToBackground({
         'type': 'UPDATE_NOTIFICATION',
         'title': Get.context!.l10n.anymexDownloads,
@@ -1356,13 +1395,23 @@ class DownloadController extends GetxController {
       });
       return;
     }
-    final active = downloading.isNotEmpty ? downloading.first : null;
+    final isConverting = downloading.isEmpty && converting.isNotEmpty;
+    final active = downloading.isNotEmpty
+        ? downloading.first
+        : converting.isNotEmpty
+            ? converting.first
+            : null;
     final title = active != null
         ? Get.context!.l10n
             .mediaTitleEp(active.mediaTitle, active.episode.number)
         : Get.context!.l10n.anymexDownloads;
-    final pct =
-        active != null ? '${(active.progress * 100).toStringAsFixed(0)}%' : '';
+    final percent =
+        active != null ? (active.progress * 100).toStringAsFixed(0) : '';
+    final pct = active == null
+        ? ''
+        : isConverting
+            ? Get.context!.l10n.ffmpegConvertingPercent(percent)
+            : '$percent%';
     final text = [
       if (pct.isNotEmpty) pct,
       if (queued > 0) '$queued queued',
@@ -1722,7 +1771,13 @@ class DownloadController extends GetxController {
     if (task != null) {
       task.status = DownloadStatus.queued;
       activeTasks.refresh();
-      _runEpisodeDownload(task: task);
+      // let the paused run finish unwinding first
+      await _runs[taskId];
+      if (task.status != DownloadStatus.queued) return;
+      _scrapeQueue.removeWhere((r) => r.task.taskId == taskId);
+      _activeTaskCount++;
+      _runs[taskId] = _runEpisodeDownload(task: task)
+          .whenComplete(_processScrapeQueue);
     } else if (mangaTask != null) {
       mangaTask.status = MangaDownloadStatus.queued;
       activeMangaTasks.refresh();

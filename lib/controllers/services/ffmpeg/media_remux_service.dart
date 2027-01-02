@@ -570,6 +570,9 @@ class MediaRemuxService {
     for (var i = 0; i < subTracks.length; i++) {
       final t = subTracks[i];
       final outIdx = existingSubtitleStreams + i;
+      if (targetExt == '.mkv' && t.filePath.toLowerCase().endsWith('.vtt')) {
+        args.addAll(['-c:s:$outIdx', 'srt']);
+      }
       if (t.title.trim().isNotEmpty) {
         args.addAll(['-metadata:s:s:$outIdx', 'title=${t.title.trim()}']);
       }
@@ -766,7 +769,24 @@ class MediaRemuxService {
     }
   }
 
-  Future<RemuxResult> remux(RemuxRequest request) async {
+  Future<void> _queue = Future.value();
+
+  /// One FFmpeg run at a time: the native cancel stops every running session.
+  Future<RemuxResult> remux(RemuxRequest request) {
+    _cancelledTaskIds.remove(request.taskId);
+    final result = _queue.then((_) => _remux(request));
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<RemuxResult> _remux(RemuxRequest request) async {
+    if (_cancelledTaskIds.remove(request.taskId)) {
+      return RemuxResult(
+        success: false,
+        cancelled: true,
+        outputPath: request.inputPath,
+      );
+    }
     if (!isSupported) {
       return RemuxResult(
         success: false,
@@ -783,7 +803,6 @@ class MediaRemuxService {
       );
     }
 
-    _cancelledTaskIds.remove(request.taskId);
     final inputFile = File(request.inputPath);
     if (!await inputFile.exists() || await inputFile.length() == 0) {
       return RemuxResult(
@@ -869,6 +888,8 @@ class MediaRemuxService {
         Logger.w(
           'FFmpeg remux failed (code ${result.returnCode.value}) for ${p.basename(plan.outputPath)}: $errLine',
         );
+        Logger.w('FFmpeg args: ${plan.args.join(' ')}');
+        Logger.w('FFmpeg output: ${result.output}');
         await _safeDelete(tempFile);
         return RemuxResult(
           success: false,

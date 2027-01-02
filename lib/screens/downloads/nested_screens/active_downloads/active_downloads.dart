@@ -621,7 +621,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
               ),
               const SizedBox(width: 8),
               if (isActive) ...[
-                if (task.isDownloading || task.isQueued)
+                if (task.isDownloading || task.isQueued || task.isRemuxing)
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => controller.pauseDownload(task.taskId),
@@ -824,7 +824,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
       _MediaDownloadGroup group, DownloadController controller) {
     if (group.canPauseAny) {
       for (final task in group.tasks) {
-        if (task.isDownloading || task.isQueued) {
+        if (task.isDownloading || task.isQueued || task.isRemuxing) {
           controller.pauseDownload(task.taskId);
         }
       }
@@ -1069,7 +1069,8 @@ class _MediaDownloadGroup {
   int get completedCount => tasks.where((t) => t.isCompleted).length;
   int get failedCount => tasks.where((t) => t.isFailed).length;
 
-  bool get canPauseAny => tasks.any((t) => t.isDownloading || t.isQueued);
+  bool get canPauseAny => tasks
+      .any((t) => t.isDownloading || t.isQueued || t.isRemuxing);
   bool get canResumeAny => tasks.any((t) => t.isPaused);
 }
 
