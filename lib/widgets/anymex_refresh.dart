@@ -34,7 +34,7 @@ class _Spring {
 class _Sim {
   _Phase phase = _Phase.pulling;
   final sag = _Spring(), top = _Spring(), height = _Spring();
-  double t = 0, since = 0, swirl = 0, turn = 0, wipe = 1;
+  double t = 0, since = 0, swirl = 0, turn = 0;
   double? armedAt, releasedAt;
   double ripple = 0;
 
@@ -78,10 +78,9 @@ class _Sim {
         swirl *= math.pow(.8, 60 * dt);
       case _Phase.launching:
         sag.step(0, 300, 9, dt);
-        top.v -= 420 * dt;
+        top.v -= 1150 * dt;
         top.x += top.v * dt;
         height.step(33.6, 420, 22, dt);
-        wipe = math.max(0.0, wipe - dt / .85);
     }
   }
 
@@ -91,12 +90,8 @@ class _Sim {
       _Phase.pulling => 0,
       _Phase.refreshing =>
         math.min(1.0, 1.5 * age) * .22 * (.82 + .18 * math.sin(2.7 * age)),
-      _Phase.crouching => .22 + .1 * math.min(1.0, age / .24),
-      _Phase.launching => math.max(0.0, 1 - age / 1.25) *
-          (math.min(1.0, age / .16) *
-                  math.exp(-2.6 * math.max(0.0, age - .16)) *
-                  .68 +
-              .32),
+      _Phase.crouching => .22 * math.max(0.0, 1 - age / .2),
+      _Phase.launching => 0,
     };
   }
 }
@@ -141,11 +136,11 @@ class _AnymexRefreshState extends State<AnymexRefresh>
     } finally {
       if (mounted) {
         sim.go(_Phase.crouching);
-        await _wait(240);
+        await _wait(200);
       }
       if (mounted) {
         sim.go(_Phase.launching);
-        await _wait(650);
+        await _wait(420);
       }
     }
   }
@@ -282,19 +277,7 @@ class _Liftoff extends CustomPainter {
                 center, r, [_a(g * .2), _a(g * .07), _a(0)], [0, .45, 1]));
     }
 
-    if (sim.phase == _Phase.launching && g > .005) {
-      final half = 78 * g + 18;
-      final a = center - Offset(half, 0), b = center + Offset(half, 0);
-      canvas.drawLine(a, b, _fade(a, b, g * .5));
-      for (var i = 0; i < 6; i++) {
-        final q = i * math.pi / 3 + math.pi / 6 + (sim.t - sim.since) * .22;
-        final v = Offset(math.cos(q), math.sin(q));
-        canvas.drawLine(center + v * 13, center + v * (g * 30 + 16),
-            Paint()..color = _a(g * .16)..strokeWidth = 1);
-      }
-    }
-
-    if (h <= 0 || sim.wipe <= 0) return;
+    if (h <= 0) return;
 
     final e = sim.armedAt == null ? 1.0 : (sim.t - sim.armedAt!) / 1.15;
     if (e < 1) {
@@ -311,18 +294,7 @@ class _Liftoff extends CustomPainter {
     }
 
     final alpha = math.min(1.0, h / 14);
-    final paint = Paint()..color = _a(alpha);
-    if (sim.wipe < 1) {
-      paint.shader = ui.Gradient.linear(box.topCenter, box.bottomCenter, [
-        _a(alpha),
-        _a(0)
-      ], [
-        math.max(0.0, sim.wipe - .22),
-        sim.wipe
-      ]);
-      paint.color = const Color(0xFF000000);
-    }
-    canvas.drawPath(_logo(box, sim.swirl), paint);
+    canvas.drawPath(_logo(box, sim.swirl), Paint()..color = _a(alpha));
   }
 
   @override
