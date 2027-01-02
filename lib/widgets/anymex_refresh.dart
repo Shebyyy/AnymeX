@@ -160,24 +160,37 @@ class _AnymexRefreshState extends State<AnymexRefresh>
         offsetToArmed: 120,
         builder: (context, child, c) => AnimatedBuilder(
           animation: Listenable.merge([c, _frame]),
-          builder: (context, _) {
+          child: child,
+          builder: (context, stableChild) {
             final pull = c.value.clamp(0.0, 1.5) * _arm;
             final top = MediaQuery.paddingOf(context).top;
             return Stack(children: [
-              if (pull > 0)
-                Positioned.fill(
-                    child: ColoredBox(
-                        color: Theme.of(context).scaffoldBackgroundColor)),
-              Transform.translate(offset: Offset(0, pull), child: child),
-              if (pull > .5)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      painter: _Liftoff(_sim, pull, top,
-                          widget.color ?? Theme.of(context).colorScheme.primary),
-                    ),
-                  ),
+              Positioned.fill(
+                child: pull > 0
+                    ? ColoredBox(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              Transform.translate(
+                offset: Offset(0, pull),
+                child: stableChild,
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: pull > .5
+                      ? CustomPaint(
+                          painter: _Liftoff(
+                            _sim,
+                            pull,
+                            top,
+                            widget.color ??
+                                Theme.of(context).colorScheme.primary,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
+              ),
             ]);
           },
         ),
@@ -217,7 +230,9 @@ class _Liftoff extends CustomPainter {
             final u = (p[i] - 111.6) / 279.8;
             final v = (p[i + 1] - 156.9) / 205.5;
             final k = 1 +
-                swirl * math.pow(v, 1.5) * math.sin(3.4 * v - sim.turn);
+                swirl *
+                    math.pow(math.max(0.0, v), 1.5) *
+                    math.sin(3.4 * v - sim.turn);
             return Offset(
                 r.center.dx + (u - .5) * r.width * k, r.top + v * r.height);
           }()
