@@ -1,4 +1,3 @@
-// Needs: custom_refresh_indicator: ^4.0.1
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:custom_refresh_indicator/custom_refresh_indicator.dart';
@@ -6,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
-// AnymeX logo outline, from anymex_animated_logo.dart (x, y pairs)
 const _shape = <List<double>>[
   [112.215, 360.035, 112.834, 357.67, 126.867, 336.96, 140.899, 316.25, 150.631, 303.52, 160.363, 290.789, 168.307, 283.587, 176.25, 276.384, 184.31, 271.867, 192.37, 267.349, 199.374, 264.887, 206.378, 262.426, 217.512, 261.042, 228.647, 259.658, 238.69, 257.09, 248.733, 254.521, 258.326, 249.907, 267.919, 245.293, 276.548, 237.222, 285.177, 229.15, 292.543, 219.4, 299.91, 209.65, 312.802, 190.8, 325.695, 171.95, 330.184, 166.981, 334.673, 162.012, 339.472, 159.563, 344.271, 157.115, 364.911, 156.999, 385.55, 156.882, 388.475, 156.941, 391.4, 157, 391.4, 159.646, 369.718, 191.148, 348.035, 222.65, 336.893, 237.56, 325.75, 252.47, 313.464, 265.291, 301.178, 278.112, 290.714, 285.915, 280.25, 293.719, 269.85, 298.742, 259.45, 303.766, 249.7, 306.419, 239.95, 309.072, 216.032, 312.843, 192.114, 316.613, 191.115, 318.382, 190.116, 320.15, 179.758, 336.4, 169.4, 352.65, 164.279, 356.31, 159.158, 359.97, 154.054, 361.154, 148.95, 362.338, 130.273, 362.369, 111.597, 362.4],
   [354.35, 361.163, 340.05, 360.376, 334.745, 357.574, 329.439, 354.771, 326.192, 350.461, 322.946, 346.15, 309.3, 324.7, 295.655, 303.25, 294.722, 301.66, 293.79, 300.07, 310.397, 283.785, 327.005, 267.5, 328.601, 267.5, 347.325, 297.412, 366.05, 327.324, 376.125, 342.995, 386.2, 358.665, 386.2, 360.797, 383.275, 361.581, 380.35, 362.364, 374.5, 362.157, 368.65, 361.95],
@@ -17,7 +15,7 @@ class AnymexRefresh extends StatefulWidget {
   const AnymexRefresh(
       {super.key, required this.onRefresh, required this.child, this.color});
   final Future<void> Function() onRefresh;
-  final Widget child; // scrollable with AlwaysScrollableScrollPhysics
+  final Widget child;
   final Color? color;
   @override
   State<AnymexRefresh> createState() => _AnymexRefreshState();
@@ -105,7 +103,7 @@ class _Sim {
 
 class _AnymexRefreshState extends State<AnymexRefresh>
     with SingleTickerProviderStateMixin {
-  static const _arm = 78.0; // overscroll at which it arms
+  static const _arm = 78.0;
   final _c = IndicatorController();
   final _frame = ValueNotifier<int>(0);
   var _sim = _Sim();
@@ -139,7 +137,6 @@ class _AnymexRefreshState extends State<AnymexRefresh>
   Future<void> _refresh() async {
     final sim = _sim..go(_Phase.refreshing);
     try {
-      // like the original, show the loading state for at least 0.8 s
       await Future.wait([widget.onRefresh(), _wait(800)]);
     } finally {
       if (mounted) {
@@ -220,7 +217,6 @@ class _Liftoff extends CustomPainter {
     ..shader = ui.Gradient.linear(
         from, to, [_a(0), _a(v), _a(v), _a(0)], [0, .3, .7, 1]);
 
-  // The logo path fitted into [r]; [swirl] bends the lower part like liquid
   Path _logo(Rect r, double swirl) {
     final path = Path();
     for (final p in _shape) {
@@ -243,10 +239,9 @@ class _Liftoff extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.translate(0, inset); // stay below the status bar
+    canvas.translate(0, inset);
     final mid = size.width / 2;
 
-    // Water surface
     final line = Path()..moveTo(0, pull);
     final released = sim.releasedAt == null ? 9.0 : sim.t - sim.releasedAt!;
     for (var x = 0.0; x <= size.width + 6; x += 6) {
@@ -276,7 +271,6 @@ class _Liftoff extends CustomPainter {
         Rect.fromLTWH(mid - h * .68, sim.top.x, h * 1.36, h);
     final center = box.center;
 
-    // Glow
     final g = sim.glow;
     if (g > .005) {
       final r = g * 30 + 30;
@@ -288,7 +282,6 @@ class _Liftoff extends CustomPainter {
                 center, r, [_a(g * .2), _a(g * .07), _a(0)], [0, .45, 1]));
     }
 
-    // Flare and six sparks at lift-off
     if (sim.phase == _Phase.launching && g > .005) {
       final half = 78 * g + 18;
       final a = center - Offset(half, 0), b = center + Offset(half, 0);
@@ -303,7 +296,6 @@ class _Liftoff extends CustomPainter {
 
     if (h <= 0 || sim.wipe <= 0) return;
 
-    // Outline echo when armed
     final e = sim.armedAt == null ? 1.0 : (sim.t - sim.armedAt!) / 1.15;
     if (e < 1) {
       final k = 1 + 1.9 * e;
@@ -318,7 +310,6 @@ class _Liftoff extends CustomPainter {
             ..color = _a(.42 * (1 - e) * (1 - e)));
     }
 
-    // Solid logo; during launch it dissolves from the bottom up
     final alpha = math.min(1.0, h / 14);
     final paint = Paint()..color = _a(alpha);
     if (sim.wipe < 1) {
